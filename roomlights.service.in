@@ -1,0 +1,14 @@
+[Unit]
+Description=Room Lights Bluetooth bulb bridge
+After=bluetooth.target network-online.target docker.service
+Wants=bluetooth.target network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/.venv/bin/python __DIR__/bridge.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,27 @@
+# Home Assistant + Mosquitto MQTT broker for Frame.
+#   docker compose up -d
+# Home Assistant: http://<frame-ip>:8123
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - ./mosquitto/data:/mosquitto/data
+      - ./mosquitto/log:/mosquitto/log
+
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      - TZ=Asia/Kolkata
+    volumes:
+      - ./ha-config:/config
+      - /etc/localtime:/etc/localtime:ro
+    # Note: Bluetooth is NOT passed into Home Assistant on purpose. The bridge
+    # owns the Pi's Bluetooth radio, so the two don't fight over the bulb.

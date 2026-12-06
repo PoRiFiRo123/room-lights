@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#050608">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lights">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/icon.svg">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="stylesheet" href="/static/css/app.css">
+<title>Lights</title>
+<script type="importmap">{ "imports": { "three": "/static/vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<div class="ambient" id="ambient"></div>
+<main id="app"><div class="view" id="view"></div></main>
+<nav class="tabbar glass" id="tabbar" aria-label="Tabs"></nav>
+<div class="scrim" id="scrim"></div>
+<section class="sheet glass" id="sheet" aria-modal="true" role="dialog"><div class="grab" aria-hidden="true"></div><div class="sheet-body" id="sheetBody"></div></section>
+<div class="toast glass" id="toast" role="status"></div>
+<div class="offline glass" id="offline"></div>
+<script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# Room Lights - copy to config.yaml (setup.sh does this) and edit.
+
+mqtt:
+  host: localhost        # the Mosquitto broker from docker-compose.yml
+  port: 1883
+  enabled: true         # false = web app only, no Home Assistant
+  username: ""
+  password: ""
+  base_topic: roomlights
+  discovery_prefix: homeassistant
+
+# Bulbs are added from the web app (Add bulb) and saved in bulbs.yaml.
+
+defaults:                # what a newly added bulb uses
+  driver: mock           # mock today; change to "template" once the profile is filled in
+  profile: profiles/crompton-immensa.yaml
+
+web:
+  enabled: true
+  port: 8090             # open http://<frame-ip>:8090 on your phone
+  token: ""              # set a long random string if you ever expose it beyond home Wi-Fi
+  demo_scan: true        # adds 3 pretend bulbs to the scan so you can try "Add bulb" today
+  scan_seconds: 6
+
+music:
+  device: demo           # demo = built-in test beat; null = default mic; or a name from: python -m sounddevice
+  fps: 15                # colour updates per second per bulb (Bluetooth limit is roughly 10-20)
+  sensitivity: 1.0       # raise if the lights barely react, lower if always maxed
+  hue_spread: 0.0        # 0 = all bulbs same colour; 0.15 = each bulb shifted around the colour wheel

@@ -1,0 +1,33 @@
+# Crompton Immensa 9W Bluetooth (B22) - protocol profile
+#
+# Fill this in once the bulb arrives (README, steps 2-4). Anything still marked
+# TODO stops the bridge from using the real bulb, so the mock keeps working.
+#
+# Templates are hex with Python format fields:
+#   {r:02x} {g:02x} {b:02x}  colour bytes 0-255
+#   {level:02x}              brightness 0..brightness_max     {pct} 0-100
+#   {temp:02x}               white tone 0..temp_max           {kelvin:04x} 2700-6500
+
+write_char: "TODO-uuid-from-scan-dump"
+write_with_response: false   # true if the characteristic only has "write" (not "write-without-response")
+
+commands:
+  power_on:   "TODO"
+  power_off:  "TODO"
+  rgb:        "TODO {r:02x}{g:02x}{b:02x}"
+  brightness: "TODO {level:02x}"        # delete this line if the bulb has no separate brightness command
+  white:      "TODO {temp:02x}{level:02x}" # delete if it has no white mode (RGB is used instead)
+
+brightness_max: 100
+temp_max: 100
+temp_warm_is_zero: true      # false if 0 means cool white on this bulb
+checksum: none               # none | sum8 | xor8 (appended to every command)
+init: []                     # hex packets to send right after connecting, if the app does a handshake
+min_interval_ms: 40
+
+# How the web app's "Add bulb" scan recognises these bulbs (fill from scan.py --dump).
+# Until this is filled in, the scan lists every nearby Bluetooth device, closest first.
+match:
+  name_regex: ""             # e.g. "^Crompton|^IMMENSA"
+  manufacturer_ids: []       # e.g. [0x07D0]
+  service_uuids: []          # e.g. ["ffe0"]          # gap between writes; raise if the bulb drops commands in music mode

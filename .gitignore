@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+config.yaml
+data/
+ha-config/
+mosquitto/data/
+mosquitto/log/
+reports/
+*.log
+.pytest_cache/
+# native builds
+apple/*.xcodeproj
+apple/build/
+androidApp/.gradle/
+androidApp/build/
+androidApp/app/build/
+androidApp/local.properties
+*.apk
+*.ipa
+.DS_Store
