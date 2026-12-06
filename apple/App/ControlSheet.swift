@@ -130,9 +130,9 @@ struct ControlSheet: View {
                 .contentShape(Circle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged { v in
                     let dx = v.location.x - r, dy = v.location.y - r
-                    let sat = min(1, hypot(dx, dy) / r)
-                    let h = (-atan2(dy, dx) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
-                    liveHue = (h, sat)
+                    let sat = Double(min(1, hypot(dx, dy) / r))
+                    let h = (-Double(atan2(dy, dx)) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
+                    liveHue = (h: h, s: sat)
                     throttled(["state": "ON", "color": LightColor.hsv(h, sat).dict])
                 }.onEnded { _ in
                     if let l = liveHue { throttled(["state": "ON", "color": LightColor.hsv(l.h, l.s).dict], final: true) }
