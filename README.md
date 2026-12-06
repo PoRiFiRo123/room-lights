@@ -1,23 +1,52 @@
 # Room Lights
 
-Controls Crompton Immensa Bluetooth bulbs from **Frame** (Pi 4), and replaces the MyCrompton app.
-It has its own phone web app (rooms, colour, white, brightness, music sync, **Add bulb**), and every
-bulb also shows up in **Home Assistant** for scenes, schedules and voice.
+Controls Crompton Immensa Bluetooth bulbs from **Frame** (Pi 4) and replaces the MyCrompton app with our own,
+on **the web, Android and iPhone**, with the same screens and behaviour on all three:
 
-**Phone app:** open `http://<frame-ip>:8090` on your phone, then use Share/menu > **Add to Home screen**.
-New bulbs are added from the app: tap **Add bulb**, pick it from the scan, it blinks, then name it and choose a room. No code or config.
+- **Home:** your house in 3D. Lights that are on glow and light up their rooms. Tap a bulb or a room to change it.
+- **Lights:** every bulb, room by room, as Apple Home-style tiles.
+- **Groups:** any bulbs, from any rooms. Change the group's colour and every bulb in it follows.
+- **Build:** draw the house like building blocks. Add a room, then tap the yellow **+** on any wall to attach the
+  next room, hall, stairs or balcony there (with a doorway through). Add doors and windows, set sizes in metres,
+  stack floors, and put each bulb on a wall or the ceiling. Plan view to edit, 3D view to check.
+- **Add bulb:** scan, tap one, it blinks, name it, pick its room. No code or config.
+- Colour wheel, whites from 2700K to 6500K, brightness, and **music sync** to what Frame hears.
+
+Every bulb also shows up in **Home Assistant** for scenes, schedules and voice.
 
 ```
-Bulbs  <-- Bluetooth -->  bridge.py on Frame  <-- MQTT -->  Home Assistant  -->  phone / voice / automations
-                                ^
-                       mic or loopback audio (music mode)
+Bulbs  <-- Bluetooth -->  bridge.py on Frame  <-- MQTT -->  Home Assistant
+                            |      ^
+          web app + API (:8090)    mic / loopback audio (music mode)
+                            |
+            web · Android (androidApp/) · iPhone (apple/)
 ```
+
+## The apps
+
+| | Where | Install |
+|---|---|---|
+| **Web** | `web/` (served by the bridge) | Open `http://<frame-ip>:8090`, then Share › **Add to Home Screen**. Works on any phone. |
+| **Android** | `androidApp/` (Kotlin, Compose, OpenGL ES 3D) | `Lights.apk` from the latest [Release](../../releases). Later builds install over it. |
+| **iPhone** | `apple/` (SwiftUI, SceneKit, Liquid Glass on iOS 26) | `Lights.ipa` with iloader. It needs a free Apple ID app slot (Paisa Pulse uses all 3 today), so use the web app until one is free. |
+
+First launch on Android or iPhone asks where Frame is: `http://<frame-ip>:8090` at home. Through the Cloudflare
+tunnel (`https://lights.nishitrk.tech`, behind Access) the apps sign in with the same email code as the Frame app.
+Try everything without bulbs: `python3 bridge.py --demo` (sample house, pretend bulbs, no MQTT).
+
+CI (`.github/workflows/app.yml`) tests the server and web app, builds both native apps with their unit tests, and on
+`main` publishes Release `build-N`. `[shots]` in a commit message adds simulator/emulator screenshots
+(branch `ci-screenshots`). Repo context for Claude: `CLAUDE.md` and `.claude/skills/room-lights-dev`.
+
+## Files
 
 | File | What it does |
 |---|---|
-| `bridge.py` | The always-on bridge. Serves the web app and shows each bulb in Home Assistant as a light with a `music` effect. |
-| `web/` + `roomlights/web.py` | The phone web app and its API. |
-| `bulbs.yaml` | Your bulbs, written by the web app's Add / Rename / Remove. |
+| `bridge.py` | The always-on bridge. Serves the API and web app, and shows each bulb in Home Assistant as a light with a `music` effect. |
+| `roomlights/web.py` | The API (status, house, groups, control, scan/add bulbs). |
+| `roomlights/house.py` | The house model: floors, spaces, doors/windows, bulb fixtures, groups (`data/house.json`, `data/groups.json`). |
+| `web/js/geometry.js` | House → 3D boxes. The same code is in `Geometry.kt` and `Geometry.swift`; `shared/fixtures/expected.json` keeps all three in step. |
+| `data/bulbs.yaml` | Your bulbs, written by Add / Rename / Remove. |
 | `scan.py` | Finds the bulb and lists what's inside it (`--diff`, `--dump`). |
 | `probe.py` | Tests bytes by hand: `--try-known` for clone protocols, `--char` for an interactive shell. |
 | `snoop_parse.py` | Reads an Android Bluetooth snoop log and shows exactly what the MyCrompton app sent. |
@@ -29,7 +58,7 @@ Bulbs  <-- Bluetooth -->  bridge.py on Frame  <-- MQTT -->  Home Assistant  --> 
 ## Part A: before the bulb arrives (do it now)
 
 ```bash
-cd ~ && git clone <your repo> room-lights && cd room-lights    # or unzip
+cd ~ && git clone https://github.com/PoRiFiRo123/room-lights && cd room-lights
 bash setup.sh                 # Bluetooth, Python env, Docker, Home Assistant + Mosquitto
 ```
 If Docker was just installed, log out and in, then run `docker compose up -d`.
