@@ -1,0 +1,233 @@
+name: Room Lights (server, web, Android, iPhone)
+
+# Builds and tests everything when its code changes:
+#   - server : the Pi bridge + web app: Python compile, unit tests, API smoke test in demo mode, JS checks,
+#              and the shared geometry fixture (web/js/geometry.js must still match shared/fixtures/expected.json)
+#   - Lights.apk : Android (androidApp/, Kotlin + Compose), signed with the same key every time so updates install over each other
+#   - Lights.ipa : iPhone (apple/, SwiftUI), unsigned archive for a FREE Apple ID (install with iloader/Sideloadly,
+#                  which re-sign it). One target, no extensions = 1 app slot.
+# On main it publishes both as a GitHub Release "build-<run number>".
+# macOS minutes count 10x on a private repo: screenshots only when asked (Run workflow, or "[shots]" in the commit message);
+# they go to the ci-screenshots branch as ios-<tab>.png / android-<tab>.png.
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+    inputs:
+      screenshots: { description: 'Take simulator/emulator screenshots', type: boolean, default: true }
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LIGHTS_BUILD_NUMBER: ${{ github.run_number }}
+  SHOTS: ${{ inputs.screenshots == true || contains(github.event.head_commit.message, '[shots]') }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.f.outputs.android }}
+      ios: ${{ steps.f.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - id: f
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || ! git rev-parse HEAD~1 >/dev/null 2>&1; then
+            echo "android=true" >> "$GITHUB_OUTPUT"; echo "ios=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files=$(git diff --name-only HEAD~1 HEAD)
+          echo "$files"
+          echo "$files" | grep -qE '^(androidApp/|shared/|\.github/)' && echo "android=true" >> "$GITHUB_OUTPUT" || echo "android=false" >> "$GITHUB_OUTPUT"
+          echo "$files" | grep -qE '^(apple/|shared/|\.github/)' && echo "ios=true" >> "$GITHUB_OUTPUT" || echo "ios=false" >> "$GITHUB_OUTPUT"
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: pip install -q -r requirements.txt pytest pyflakes
+      - run: python -m pyflakes bridge.py scan.py probe.py snoop_parse.py roomlights
+      - run: python -m pytest -q tests
+      - run: for f in web/js/*.js web/sw.js; do node --check "$f"; done
+      - name: Geometry still matches the shared fixture
+        run: node shared/make-expected.mjs --check
+      - run: bash -n setup.sh
+      - run: python .github/scripts/server-smoke.py
+
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+      # Same signing key on every build: the LIGHTS_ANDROID_KEYSTORE_B64 secret if set (alias androiddebugkey,
+      # password android), else a key kept in the Actions cache.
+      - name: Restore signing key
+        uses: actions/cache@v4
+        with: { path: ~/.lights/release.keystore, key: lights-android-keystore-v1 }
+      - name: Prepare signing key
+        env: { KEYSTORE_B64: '${{ secrets.LIGHTS_ANDROID_KEYSTORE_B64 }}' }
+        run: |
+          mkdir -p ~/.lights
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > ~/.lights/release.keystore
+          elif [ ! -f ~/.lights/release.keystore ]; then
+            keytool -genkeypair -keystore ~/.lights/release.keystore -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Room Lights,C=IN"
+          fi
+          echo "LIGHTS_KEYSTORE=$HOME/.lights/release.keystore" >> "$GITHUB_ENV"
+      - name: Unit tests and release APK
+        working-directory: androidApp
+        run: |
+          gradle --no-daemon :app:testReleaseUnitTest :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../Lights.apk
+          ls -la ../Lights.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android
+          path: |
+            Lights.apk
+            androidApp/app/build/reports/tests/
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Enable KVM for the emulator
+        if: env.SHOTS == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Screenshots (emulator, demo bridge)
+        if: env.SHOTS == 'true'
+        continue-on-error: true      # the emulator sometimes fails to boot on hosted runners
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7_pro
+          disable-animations: true
+          script: bash .github/scripts/android-screenshots.sh
+      - name: Publish screenshots to the ci-screenshots branch
+        if: env.SHOTS == 'true' && hashFiles('shots-android/*.png') != ''
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: bash .github/scripts/publish-shots.sh shots-android android
+
+  ios:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true' || github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apple
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version
+      - name: Generate the Xcode project
+        run: brew install xcodegen >/dev/null && xcodegen generate
+      - name: Build (unsigned archive)
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild -project Lights.xcodeproj -scheme Lights -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/app.xcarchive archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            | tee build/xcodebuild.log | grep -E "error:|\*\* (ARCHIVE|BUILD)" || true
+          test -d build/app.xcarchive/Products/Applications
+      - name: Ad-hoc sign and package the .ipa
+        run: |
+          APP=$(ls -d build/app.xcarchive/Products/Applications/*.app | head -1)
+          codesign --force --sign - "$APP"
+          mkdir -p Payload && cp -R "$APP" Payload/ && zip -qry ../Lights.ipa Payload
+          ls -la ../Lights.ipa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios
+          path: |
+            Lights.ipa
+            apple/build/xcodebuild.log
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Pick a simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | /usr/bin/python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          rts=sorted([k for k in d if 'iOS' in k], key=lambda k: [int(x) for x in k.split('iOS-')[-1].split('-')])
+          for rt in reversed(rts):
+            for dev in d[rt]:
+              if 'iPhone' in dev['name'] and 'Pro' in dev['name'] and 'Max' not in dev['name']:
+                print(dev['udid']); sys.exit()
+          ")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project Lights.xcodeproj -scheme Lights -destination "id=$UDID" \
+            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO | tee build/test.log | grep -E "error:|Test Case .*(passed|failed)|\*\* TEST" || true
+          if ! grep -q "\*\* TEST SUCCEEDED \*\*" build/test.log; then
+            grep -n -B3 -A25 -E "error:|Fatal error|crashed" build/test.log | head -150; exit 1
+          fi
+      - name: Screenshots (simulator, demo bridge)
+        if: env.SHOTS == 'true'
+        run: |
+          python3 -m pip install -q --break-system-packages aiohttp pyyaml numpy paho-mqtt || python3 -m pip install -q aiohttp pyyaml numpy paho-mqtt
+          (cd .. && python3 bridge.py --demo --port 8090 > /tmp/bridge.log 2>&1 &)
+          sleep 4
+          APP=$(ls -d build/dd/Build/Products/Debug-iphonesimulator/Lights.app | head -1)
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --batteryState charged
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p ../shots-ios
+          for tab in home lights groups build settings; do
+            xcrun simctl terminate "$UDID" tech.nishitrk.lights 2>/dev/null || true
+            xcrun simctl launch "$UDID" tech.nishitrk.lights -LightsDemo YES -LightsTab $tab >/dev/null
+            sleep 9
+            xcrun simctl io "$UDID" screenshot "../shots-ios/$tab.png"
+          done
+          tail -5 /tmp/bridge.log
+      - name: Publish screenshots to the ci-screenshots branch
+        if: env.SHOTS == 'true'
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: bash ../.github/scripts/publish-shots.sh ../shots-ios ios
+
+  release:
+    if: github.ref == 'refs/heads/main' && needs.android.result == 'success' && needs.ios.result == 'success' && needs.server.result == 'success'
+    needs: [server, android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: '{android,ios}' }
+      - name: Publish release
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          TAG="build-${{ github.run_number }}"
+          {
+            echo "Room Lights build ${{ github.run_number }} ($(git log -1 --format=%h))"
+            echo
+            echo "$(git log -1 --format=%s)"
+            echo
+            echo "- **Android:** install Lights.apk (later builds install over it)."
+            echo "- **iPhone:** install Lights.ipa with iloader (needs a free app slot). Until then: the web app, Safari › Share › Add to Home Screen."
+            echo "- **Pi:** \`git pull\` in room-lights on Frame, then \`sudo systemctl restart roomlights\`."
+          } > notes.md
+          gh release create "$TAG" android/Lights.apk ios/Lights.ipa --title "Room Lights (build ${{ github.run_number }})" --notes-file notes.md --latest

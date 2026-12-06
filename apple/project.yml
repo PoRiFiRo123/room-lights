@@ -1,0 +1,66 @@
+# Native SwiftUI Room Lights app for iPhone. Generate the Xcode project with `xcodegen` (CI does this on macOS).
+# One target, no extensions: it needs 1 free-Apple-ID app slot. Until one is free, use the web app on iPhone
+# (Safari › Share › Add to Home Screen). Liquid Glass comes from the iOS 26 SDK (CI builds on macos-26).
+name: Lights
+options:
+  bundleIdPrefix: tech.nishitrk
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "2.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Lights:
+    type: application
+    platform: iOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Lights
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchColor
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        # the Pi is on home Wi-Fi (http://192.168.x.x:8090) unless it's behind the Cloudflare tunnel
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Lights talks to Frame, the Raspberry Pi that runs your bulbs, on your home Wi-Fi.
+        LightsReleaseRepo: PoRiFiRo123/room-lights
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tech.nishitrk.lights
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+  LightsTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+      - path: ../shared/fixtures
+        buildPhase: resources
+    dependencies:
+      - target: Lights
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: $(TEST_HOST)
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Lights.app/Lights
+schemes:
+  Lights:
+    build:
+      targets:
+        Lights: all
+        LightsTests: [test]
+    test:
+      targets: [LightsTests]
