@@ -154,7 +154,7 @@ fun BuildScreen(store: Store, open: (Sheet) -> Unit) {
     Row(Modifier.statusBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       Row(Modifier.weight(1f).glass(50.dp).horizontalScroll(rememberScrollState()).padding(4.dp)) {
         floors.forEach { f ->
-          Box(Modifier.height(36.dp).clip(RoundedCornerShape(50)).background(if (f.id == floorId) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+          Box(Modifier.height(36.dp).clip(RoundedCornerShape(50)).background(if (f.id == floorId) T.fill else Color.Transparent)
             .tap { floorId = f.id; selected = null }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
             Text(f.name, color = if (f.id == floorId) T.text else T.text2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
           }
@@ -183,7 +183,7 @@ fun BuildScreen(store: Store, open: (Sheet) -> Unit) {
     } else {
       // the inspector floats above the tab bar and leaves the top half of the plan free
       Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 8.dp, end = 8.dp, bottom = 92.dp)
-        .heightIn(max = maxH * 0.44f).fillMaxWidth().glass(34.dp, Color(0xB31C1C20)).verticalScroll(rememberScrollState()).padding(18.dp)) {
+        .heightIn(max = maxH * 0.44f).fillMaxWidth().glass(34.dp, T.sheet.copy(alpha = 0.75f)).verticalScroll(rememberScrollState()).padding(18.dp)) {
         when (p) {
           Panel.Inspector -> selected?.let { Inspector(store, it, onClose = { selected = null }, onAttach = { w -> panel = Panel.Attach(w) },
             onPlace = { w -> panel = Panel.Place(w) }, onControl = { t -> open(Sheet.Control(t)) }, onDeleted = { selected = null }) }
@@ -213,7 +213,13 @@ private fun KindChips(selected: String, onPick: (String) -> Unit) {
 
 // ---------------------------------------------------------------- the plan
 
-private val FILLS = mapOf("room" to Color(0xFF3A2F26), "hall" to Color(0xFF2F2C29), "kitchen" to Color(0xFF263236), "bath" to Color(0xFF223443), "stairs" to Color(0xFF33291F), "balcony" to Color(0xFF2A2E33))
+/** Plan colours for light and dark (web: --plan-* and --k-* in app.css, iPhone: PlanView.Palette). */
+private class PlanPal(val bg: Color, val line: Color, val wall: Color, val rail: Color, val text: Color, val fills: Map<String, Color>)
+private val PLAN_DARK = PlanPal(Color(0xFF0A0B0E), Color.White, Color(0xFFECE8DF), Color(0xFF9AA3AD), Color.White,
+  mapOf("room" to Color(0xFF3A2F26), "hall" to Color(0xFF2F2C29), "kitchen" to Color(0xFF263236), "bath" to Color(0xFF223443), "stairs" to Color(0xFF33291F), "balcony" to Color(0xFF2A2E33)))
+private val pal: PlanPal get() = if (T.dark) PLAN_DARK else PLAN_LIGHT
+private val PLAN_LIGHT = PlanPal(Color(0xFFFBFBFD), Color.Black, Color(0xFF3A3A3C), Color(0xFF8E8E93), Color(0xFF1C1C1E),
+  mapOf("room" to Color(0xFFF1E7DB), "hall" to Color(0xFFECEBE8), "kitchen" to Color(0xFFE1EDF0), "bath" to Color(0xFFDDE9F5), "stairs" to Color(0xFFEEE2D3), "balcony" to Color(0xFFE6E9ED)))
 
 private sealed class Drag {
   data class Pan(val tx0: Float, val ty0: Float, var moved: Boolean = false) : Drag()
@@ -263,7 +269,7 @@ fun PlanCanvas(store: Store, floorId: String, selected: String?, fitToken: Int, 
   fun handles(sp: Space): List<Pair<String, Offset>> { val r = rectOf(sp)
     return listOf("e" to Offset(r.right, r.top + r.height * 0.25f), "s" to Offset(r.left + r.width * 0.25f, r.bottom), "se" to Offset(r.right, r.bottom)) }
 
-  Canvas(modifier.background(Color(0xFF07090C)).onSizeChanged { size = it }.pointerInput(floorId, selected) {
+  Canvas(modifier.background(pal.bg).onSizeChanged { size = it }.pointerInput(floorId, selected) {
     awaitEachGesture {
       val down = awaitFirstDown()
       val f = store.house.floors.firstOrNull { it.id == floorId } ?: return@awaitEachGesture
@@ -332,18 +338,18 @@ fun PlanCanvas(store: Store, floorId: String, selected: String?, fitToken: Int, 
     var gx = kotlin.math.floor((-tx / scale) / step) * step
     while (gx <= (this.size.width - tx) / scale) {
       val major = kotlin.math.abs(gx % 1.0) < 1e-6
-      drawLine(Color.White.copy(alpha = if (major) 0.08f else 0.035f), Offset(X(gx), 0f), Offset(X(gx), this.size.height)); gx += step
+      drawLine(pal.line.copy(alpha = if (major) 0.08f else 0.035f), Offset(X(gx), 0f), Offset(X(gx), this.size.height)); gx += step
     }
     var gy = kotlin.math.floor((-ty / scale) / step) * step
     while (gy <= (this.size.height - ty) / scale) {
       val major = kotlin.math.abs(gy % 1.0) < 1e-6
-      drawLine(Color.White.copy(alpha = if (major) 0.08f else 0.035f), Offset(0f, Y(gy)), Offset(this.size.width, Y(gy))); gy += step
+      drawLine(pal.line.copy(alpha = if (major) 0.08f else 0.035f), Offset(0f, Y(gy)), Offset(this.size.width, Y(gy))); gy += step
     }
     // the floor below, faintly
     val fs = store.sortedFloors; val fi = fs.indexOfFirst { it.id == f.id }
     if (fi > 0) fs[fi - 1].spaces.forEach { sp ->
       val r = rectOf(sp)
-      drawRect(Color.White.copy(alpha = 0.12f), r.topLeft, r.size, style = Stroke(1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f))))
+      drawRect(pal.line.copy(alpha = 0.2f), r.topLeft, r.size, style = Stroke(1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f))))
     }
     for (sp in f.spaces) drawSpace(f, sp, sp.id == selected, scale, ::X, ::Y, measurer, density)
     // bulbs
@@ -358,7 +364,7 @@ fun PlanCanvas(store: Store, floorId: String, selected: String?, fitToken: Int, 
       val r = (scale * 0.14f).coerceIn(5 * density, 10 * density)
       val o = Offset(X(pt[0]), Y(pt[2]))
       if (on) drawCircle(c.copy(alpha = 0.22f), r * 2.6f, o)
-      drawCircle(c, r, o); drawCircle(Color.Black.copy(alpha = 0.6f), r, o, style = Stroke(1.5f * density))
+      drawCircle(c, r, o); drawCircle(pal.line.copy(alpha = 0.45f), r, o, style = Stroke(1.5f * density))
     }
     // tools on the selected room
     f.spaces.firstOrNull { it.id == selected }?.let { sp ->
@@ -377,24 +383,24 @@ fun PlanCanvas(store: Store, floorId: String, selected: String?, fitToken: Int, 
 private fun DrawScope.drawSpace(f: Floor, sp: Space, sel: Boolean, scale: Float, X: (Double) -> Float, Y: (Double) -> Float,
                                 measurer: androidx.compose.ui.text.TextMeasurer, density: Float) {
   val r = Rect(X(sp.x), Y(sp.y), X(sp.x + sp.w), Y(sp.y + sp.d))
-  drawRoundRect(FILLS[sp.kind] ?: FILLS.getValue("room"), r.topLeft, r.size, CornerRadius(2 * density))
+  drawRoundRect(pal.fills[sp.kind] ?: pal.fills.getValue("room"), r.topLeft, r.size, CornerRadius(2 * density))
   if (sp.kind == "stairs") {
     val horiz = sp.dir == "e" || sp.dir == "w"
     for (i in 1 until 10) {
       val t = i / 10f
-      if (horiz) drawLine(Color.White.copy(alpha = 0.22f), Offset(r.left + r.width * t, r.top), Offset(r.left + r.width * t, r.bottom))
-      else drawLine(Color.White.copy(alpha = 0.22f), Offset(r.left, r.top + r.height * t), Offset(r.right, r.top + r.height * t))
+      if (horiz) drawLine(pal.line.copy(alpha = 0.22f), Offset(r.left + r.width * t, r.top), Offset(r.left + r.width * t, r.bottom))
+      else drawLine(pal.line.copy(alpha = 0.22f), Offset(r.left, r.top + r.height * t), Offset(r.right, r.top + r.height * t))
     }
     val v = when (sp.dir ?: "n") { "s" -> 0f to 1f; "e" -> 1f to 0f; "w" -> -1f to 0f; else -> 0f to -1f }
     val l = min(r.width, r.height) * 0.32f + (if (horiz) r.width else r.height) * 0.18f
     val c = r.center
     drawLine(T.on, Offset(c.x - v.first * l, c.y - v.second * l), Offset(c.x + v.first * l, c.y + v.second * l), 2.5f * density)
     drawCircle(T.on, 4 * density, Offset(c.x + v.first * l, c.y + v.second * l))
-    drawRect(Color.White.copy(alpha = 0.35f), r.topLeft, r.size, style = Stroke(1.5f))
+    drawRect(pal.line.copy(alpha = 0.35f), r.topLeft, r.size, style = Stroke(1.5f))
   } else {
     val rail = sp.kind == "balcony"
     val thick = max(2.5f * density, Geometry.T.toFloat() * scale)
-    val wallColor = if (rail) Color(0xFF9AA3AD) else Color(0xFFE9E5DC)
+    val wallColor = if (rail) pal.rail else pal.wall
     for (wall in listOf("n", "e", "s", "w")) {
       val line = Geometry.wallLine(sp, wall); val c = line.edge + line.inward * Geometry.T / 2
       var pos = line.from
@@ -414,7 +420,7 @@ private fun DrawScope.drawSpace(f: Floor, sp: Space, sel: Boolean, scale: Float,
           val inward = line.inward.toFloat()
           val start = if (line.axisX) 0f else 90f
           val sweep = if (line.axisX) 90f * inward else -90f * inward
-          drawArc(Color.White.copy(alpha = 0.4f), start, sweep, true, Offset(hinge.x - rr, hinge.y - rr), Size(rr * 2, rr * 2),
+          drawArc(pal.line.copy(alpha = 0.35f), start, sweep, true, Offset(hinge.x - rr, hinge.y - rr), Size(rr * 2, rr * 2),
             style = Stroke(1 * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 6f))))
         }
         pos = max(pos, cut.b)
@@ -426,9 +432,9 @@ private fun DrawScope.drawSpace(f: Floor, sp: Space, sel: Boolean, scale: Float,
   val fsz = (scale * 0.28f / density).coerceIn(10f, 16f)
   val pad = max(Geometry.T.toFloat() * scale, 3 * density) + 6 * density
   if (r.width > 50 * density && r.height > 28 * density) {
-    drawText(measurer, sp.name, Offset(r.left + pad, r.top + pad), TextStyle(color = Color.White, fontSize = fsz.sp, fontWeight = FontWeight.Bold))
+    drawText(measurer, sp.name, Offset(r.left + pad, r.top + pad), TextStyle(color = pal.text, fontSize = fsz.sp, fontWeight = FontWeight.Bold))
     if (r.height > 48 * density) drawText(measurer, String.format("%.1f × %.1f m", sp.w, sp.d), Offset(r.left + pad, r.top + pad + fsz * 1.35f * density),
-      TextStyle(color = Color.White.copy(alpha = 0.55f), fontSize = (fsz * 0.78f).sp))
+      TextStyle(color = pal.text.copy(alpha = 0.55f), fontSize = (fsz * 0.78f).sp))
   }
 }
 
@@ -463,7 +469,7 @@ private fun Inspector(store: Store, spaceId: String, onClose: () -> Unit, onAtta
       if (k == "stairs") sp.copy(kind = k, name = nm, dir = sp.dir ?: "n", openings = emptyList()) else sp.copy(kind = k, name = nm, dir = null)
     }
   }
-  if (clash.isNotEmpty()) Text("Overlaps ${clash.joinToString { it.name }}", color = Color(0xFFFF9F0A), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+  if (clash.isNotEmpty()) Text("Overlaps ${clash.joinToString { it.name }}", color = T.orange, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
   Spacer(Modifier.height(14.dp))
   ListGroup {
     ListRow(divider = false) { Text("Width", color = T.text, modifier = Modifier.weight(1f)); Stepper(s.w, { v -> edit { it.copy(w = v) } }) }
@@ -477,8 +483,8 @@ private fun Inspector(store: Store, spaceId: String, onClose: () -> Unit, onAtta
     Caps("Walls", Modifier.padding(start = 6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       listOf("n", "e", "s", "w").forEach { w ->
-        Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp)).background(if (w == wall) T.on else Color.White.copy(alpha = 0.08f)).tap { wall = w },
-          contentAlignment = Alignment.Center) { Text(Kinds.wallNames.getValue(w), color = if (w == wall) Color(0xFF111111) else T.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
+        Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp)).background(if (w == wall) T.on else T.fill).tap { wall = w },
+          contentAlignment = Alignment.Center) { Text(Kinds.wallNames.getValue(w), color = if (w == wall) T.onAccent else T.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
       }
     }
     Spacer(Modifier.height(10.dp))
@@ -556,7 +562,7 @@ private fun LiveSlider(store: Store, value: Double, lo: Double, hi: Double, onVa
   var dragging by remember { mutableStateOf(false) }
   Slider(value.toFloat(), onValueChange = { if (!dragging) { dragging = true; store.snapshot() }; onValue(Geometry.snap(it.toDouble())) },
     valueRange = lo.toFloat()..hi.toFloat(), onValueChangeFinished = { dragging = false; store.changed() },
-    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = T.on, inactiveTrackColor = Color.White.copy(alpha = 0.2f)))
+    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = T.on, inactiveTrackColor = T.fill))
 }
 
 @Composable

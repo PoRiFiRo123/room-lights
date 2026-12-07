@@ -41,7 +41,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,33 +63,91 @@ import tech.nishitrk.lights.logic.LightColor
 import tech.nishitrk.lights.logic.RGB
 import tech.nishitrk.lights.logic.Summary
 
-/** The same tokens as web/css/app.css and apple/App/Theme.swift: dark, glass, Apple Home yellow. */
+/**
+ * The same tokens as web/css/app.css and apple/App/Theme.swift, after Paisa Pulse's rules: light and dark follow the
+ * system (Settings can force one), content sits on solid surfaces, glass only on floating controls, one accent colour.
+ * `dark` and `accentHex` are Compose state, so every screen reading T redraws when they change.
+ */
 object T {
-  val bg = Color(0xFF050608)
-  val on = Color(0xFFFFD60A)
-  val text = Color(0xFFF5F5F7)
-  val text2 = Color(0x9EEBEBF5)
-  val text3 = Color(0x52EBEBF5)
-  val sep = Color(0x17FFFFFF)
-  val green = Color(0xFF30D158)
-  val red = Color(0xFFFF453A)
-  val tint = Color(0xFF0A84FF)
-  val sheet = Color(0xF21C1C20)
+  var dark by mutableStateOf(true)
+  var accentHex by mutableStateOf("#FFD60A")
+  private fun d(dk: Long, lt: Long) = Color(if (dark) dk else lt)
+  val bg get() = d(0xFF000000, 0xFFF2F2F7)
+  val surface get() = d(0xFF1C1C1E, 0xFFFFFFFF)
+  val on get() = hex(accentHex)
+  /** Text on the accent: dark on bright accents (yellow), white on deep ones. */
+  val onAccent get() = if (luminance(accentHex) > 0.4) Color(0xFF111111) else Color.White
+  val text get() = d(0xFFF5F5F7, 0xFF000000)
+  val text2 get() = d(0x99EBEBF5, 0x993C3C43)
+  val text3 get() = d(0x4DEBEBF5, 0x4D3C3C43)
+  val sep get() = d(0x24FFFFFF, 0x1F3C3C43)
+  /** iOS system fills: chips, steppers, sliders, the selected segment. */
+  val fill get() = d(0x3D767680, 0x1F767680)
+  val fillSel get() = d(0x2EFFFFFF, 0xFFFFFFFF)
+  val green get() = d(0xFF30D158, 0xFF34C759)
+  val red get() = d(0xFFFF453A, 0xFFFF3B30)
+  val orange get() = d(0xFFFF9F0A, 0xFFFF9500)
+  val tint get() = d(0xFF0A84FF, 0xFF007AFF)
+  val sheet get() = d(0xFF1C1C1E, 0xFFF2F2F7)
+  val tileOff get() = d(0xFF1C1C1E, 0x1F787880)
+  val tileOn get() = d(0xFFF5F5F7, 0xFFFFFFFF)
+  val glassFill get() = d(0x8C1C1C1E, 0xB8F9F9FB)
+  val glassEdge get() = d(0x26FFFFFF, 0x14000000)
+}
+
+/** Appearance settings (Settings › Appearance), kept in the app's SharedPreferences like the rest. */
+object Look {
+  private var prefs: android.content.SharedPreferences? = null
+  /** "system", "light" or "dark" */
+  var theme by mutableStateOf("system")
+    private set
+  var accent by mutableStateOf("yellow")
+    private set
+  var custom by mutableStateOf("#FF9F0A")
+    private set
+  val hex: String get() = if (accent == "custom") custom else ACCENTS.firstOrNull { it.first == accent }?.second ?: ACCENTS[0].second
+  fun init(ctx: android.content.Context) {
+    val p = ctx.getSharedPreferences("lights", android.content.Context.MODE_PRIVATE); prefs = p
+    theme = p.getString("theme", "system") ?: "system"; accent = p.getString("accent", "yellow") ?: "yellow"; custom = p.getString("accentCustom", "#FF9F0A") ?: "#FF9F0A"
+  }
+  fun setTheme(v: String) { theme = v; prefs?.edit()?.putString("theme", v)?.apply() }
+  fun setAccent(key: String, customHex: String? = null) {
+    accent = key; if (customHex != null) custom = customHex
+    prefs?.edit()?.putString("accent", key)?.putString("accentCustom", custom)?.apply()
+  }
+}
+
+/** Accent presets, the same as web/js/theme.js and Theme.swift, plus "custom". */
+val ACCENTS = listOf("yellow" to "#FFD60A", "orange" to "#FF9F0A", "pink" to "#FF375F", "purple" to "#BF5AF2",
+  "indigo" to "#7D7AFF", "blue" to "#0A84FF", "teal" to "#40C8E0", "green" to "#30D158")
+/** Swatches for the custom accent (Android has no system colour picker). */
+val CUSTOM_SWATCHES = listOf("#FF3B30", "#FF6B35", "#FFB800", "#A2D729", "#00C7BE", "#32ADE6", "#5856D6", "#AF52DE", "#FF2D92", "#A2845E")
+
+fun hex(s: String): Color = Color(0xFF000000 or (s.removePrefix("#").toLongOrNull(16) ?: 0xFFD60A))
+fun luminance(s: String): Double {
+  val v = s.removePrefix("#").toLongOrNull(16) ?: 0xFFD60A
+  fun f(c: Long): Double { val x = c / 255.0; return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4) }
+  return 0.2126 * f((v shr 16) and 0xFF) + 0.7152 * f((v shr 8) and 0xFF) + 0.0722 * f(v and 0xFF)
 }
 
 fun RGB.color() = Color(r, g, b)
 
-/** Liquid Glass, Android edition: a translucent fill, a light top edge and a soft shadow. */
+/** Liquid Glass, Android edition, for floating controls only (tab bar, toolbars, HUD): a translucent fill, a light top edge, a soft shadow. */
 fun Modifier.glass(radius: Dp = 26.dp, fill: Color? = null): Modifier {
   val shape = RoundedCornerShape(radius)
+  val sh = Color.Black.copy(alpha = if (T.dark) 0.5f else 0.16f)
   return this
-    .shadow(18.dp, shape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
+    .shadow(if (T.dark) 18.dp else 14.dp, shape, ambientColor = sh, spotColor = sh)
     .clip(shape)
-    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.06f))))
+    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (T.dark) 0.1f else 0.5f), Color.White.copy(alpha = if (T.dark) 0.04f else 0.2f))))
     .then(if (fill != null) Modifier.background(fill) else Modifier)
-    .background(Color(0x66141418))
-    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.3f), Color.White.copy(alpha = 0.05f))), shape)
+    .background(T.glassFill)
+    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = if (T.dark) 0.26f else 0.9f), T.glassEdge)), shape)
 }
+
+/** Solid content surface (cards, list groups): what everything that isn't floating sits on. */
+fun Modifier.card(radius: Dp = 22.dp, color: Color? = null): Modifier =
+  this.clip(RoundedCornerShape(radius)).background(color ?: T.surface)
 
 fun groupIcon(name: String?): ImageVector = when (name) {
   "sofa" -> Icons.Rounded.Weekend; "bed" -> Icons.Rounded.Bed; "tv" -> Icons.Rounded.Tv; "moon" -> Icons.Rounded.Bedtime
@@ -102,7 +162,7 @@ fun Modifier.tap(onClick: () -> Unit): Modifier = this.clickable(interactionSour
 /** A round icon that glows in the light's colour when it's on. */
 @Composable
 fun GlowIcon(icon: ImageVector, on: Boolean, color: Color, size: Dp = 38.dp, modifier: Modifier = Modifier) {
-  val bg by animateColorAsState(if (on) color else Color.White.copy(alpha = 0.12f), label = "glow")
+  val bg by animateColorAsState(if (on) color else T.fill, label = "glow")
   Box(
     modifier
       .size(size)
@@ -114,12 +174,19 @@ fun GlowIcon(icon: ImageVector, on: Boolean, color: Color, size: Dp = 38.dp, mod
 
 /** Apple Home style tile: tap the icon to switch, the rest to open the controls. */
 @Composable
-fun LightTile(title: String, icon: ImageVector, bulbs: List<Bulb>, onToggle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier, status: String? = null) {
+fun LightTile(title: String, icon: ImageVector, bulbs: List<Bulb>, onToggle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier, status: String? = null, floating: Boolean = false) {
   val s = Summary(bulbs)
   val c = LightColor.of(s.lead).color()
-  val bg by animateColorAsState(if (s.on) Color.White.copy(alpha = 0.9f) else Color.Transparent, label = "tile")
+  val bg by animateColorAsState(if (s.on) T.tileOn else if (floating) Color.Transparent else T.tileOff, label = "tile")
+  val shape = RoundedCornerShape(22.dp)
+  // over the 3D house the tiles float, so they get glass; everywhere else they're solid
+  val surface = when {
+    s.on -> Modifier.shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.15f), spotColor = Color.Black.copy(alpha = 0.15f)).clip(shape)
+    floating -> Modifier.glass(22.dp)
+    else -> Modifier.clip(shape)
+  }
   Row(
-    modifier.defaultMinSize(minHeight = 70.dp).glass(20.dp).background(bg).tap(onOpen).padding(14.dp),
+    modifier.defaultMinSize(minHeight = 74.dp).then(surface).background(bg).tap(onOpen).padding(14.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     GlowIcon(icon, s.on, c, modifier = Modifier.tap(onToggle))
@@ -135,7 +202,7 @@ fun LightTile(title: String, icon: ImageVector, bulbs: List<Bulb>, onToggle: () 
 /** iOS style switch. */
 @Composable
 fun IosSwitch(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-  val bg by animateColorAsState(if (on) T.green else Color(0x5C787880), label = "sw")
+  val bg by animateColorAsState(if (on) T.green else T.fill, label = "sw")
   val x by animateDpAsState(if (on) 20.dp else 0.dp, spring(dampingRatio = 0.62f, stiffness = 500f), label = "knob")
   Box(modifier.size(52.dp, 32.dp).clip(RoundedCornerShape(50)).background(bg).tap { onChange(!on) }.padding(2.dp)) {
     Box(Modifier.offset(x = x).size(28.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White))
@@ -145,22 +212,23 @@ fun IosSwitch(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Mod
 /** iOS segmented control. */
 @Composable
 fun Segmented(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-  Row(modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color(0x3D767680)).padding(3.dp)) {
+  Row(modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(T.fill).padding(3.dp)) {
     options.forEach { (id, label) ->
       val on = id == selected
       Box(
         Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(50))
-          .background(if (on) Color.White.copy(alpha = 0.18f) else Color.Transparent).tap { onSelect(id) },
+          .then(if (on) Modifier.shadow(if (T.dark) 0.dp else 3.dp, RoundedCornerShape(50)) else Modifier)
+          .clip(RoundedCornerShape(50)).background(if (on) T.fillSel else Color.Transparent).tap { onSelect(id) },
         contentAlignment = Alignment.Center,
       ) { Text(label, color = if (on) T.text else T.text2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
     }
   }
 }
 
-/** A capsule button: glass, or the prominent yellow one. */
+/** A capsule button: glass, or the prominent one in the accent colour. */
 @Composable
 fun GlassButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, prominent: Boolean = false, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-  val fg = when { prominent -> Color(0xFF111111); danger -> T.red; else -> T.text }
+  val fg = when { prominent -> T.onAccent; danger -> T.red; else -> T.text }
   Row(
     modifier
       .height(48.dp)
@@ -177,25 +245,25 @@ fun GlassButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? 
 @Composable
 fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier, dot: Color? = null, onClick: () -> Unit) {
   Row(
-    modifier.height(34.dp).clip(RoundedCornerShape(50)).background(if (on) Color.White.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.08f))
+    modifier.height(34.dp).clip(RoundedCornerShape(50)).background(if (on) T.text else T.fill)
       .tap(onClick).padding(horizontal = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     if (dot != null) { Box(Modifier.size(9.dp).clip(CircleShape).background(dot)); Spacer(Modifier.width(6.dp)) }
-    Text(text, color = if (on) Color(0xFF111111) else T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    Text(text, color = if (on) T.bg else T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
   }
 }
 
 /** iOS inset grouped list. */
 @Composable
 fun ListGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-  Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.07f))) { content() }
+  Column(modifier.fillMaxWidth().card(20.dp)) { content() }
 }
 
 @Composable
 fun ListRow(modifier: Modifier = Modifier, divider: Boolean = true, onClick: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) {
   Column {
-    if (divider) Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(T.sep))
+    if (divider) Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(T.sep))
     Row(
       modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
         .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -212,13 +280,13 @@ fun Caps(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun Note(text: String) {
   Text(text, color = T.text2, fontSize = 14.sp, lineHeight = 19.sp,
-    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.06f)).padding(14.dp))
+    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).card(16.dp).padding(14.dp))
 }
 
 /** Number with − and +, in metres (Build). */
 @Composable
 fun Stepper(value: Double, onChange: (Double) -> Unit, step: Double = 0.1, min: Double = 0.6, max: Double = 40.0, unit: String = "m") {
-  Row(Modifier.height(34.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x3D767680)), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.height(34.dp).clip(RoundedCornerShape(12.dp)).background(T.fill), verticalAlignment = Alignment.CenterVertically) {
     Box(Modifier.size(40.dp, 34.dp).tap { onChange(((value - step).coerceIn(min, max) * 100).let { Math.round(it) / 100.0 }) }, contentAlignment = Alignment.Center) { Text("−", color = T.text, fontSize = 20.sp) }
     Text(String.format("%.2f %s", value, unit), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(72.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     Box(Modifier.size(40.dp, 34.dp).tap { onChange(((value + step).coerceIn(min, max) * 100).let { Math.round(it) / 100.0 }) }, contentAlignment = Alignment.Center) { Text("+", color = T.text, fontSize = 20.sp) }
@@ -230,10 +298,10 @@ fun Stepper(value: Double, onChange: (Double) -> Unit, step: Double = 0.1, min: 
 fun Ambient(colors: List<Color>, modifier: Modifier = Modifier) {
   val spots = remember { listOf(Offset(0.2f, 0.1f), Offset(0.85f, 0.25f), Offset(0.3f, 0.85f), Offset(0.8f, 0.8f)) }
   Box(modifier.background(T.bg).drawBehind {
-    if (colors.isEmpty()) drawCircle(Brush.radialGradient(listOf(Color(0x403C5078), Color.Transparent), center = Offset(size.width / 2, 0f), radius = size.width), radius = size.width, center = Offset(size.width / 2, 0f))
+    if (colors.isEmpty()) drawCircle(Brush.radialGradient(listOf(T.on.copy(alpha = 0.1f), Color.Transparent), center = Offset(size.width / 2, 0f), radius = size.width), radius = size.width, center = Offset(size.width / 2, 0f))
     colors.take(4).forEachIndexed { i, c ->
       val ctr = Offset(spots[i].x * size.width, spots[i].y * size.height)
-      drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.33f), Color.Transparent), center = ctr, radius = size.width * 0.8f), radius = size.width * 0.8f, center = ctr)
+      drawCircle(Brush.radialGradient(listOf(c.copy(alpha = if (T.dark) 0.33f else 0.15f), Color.Transparent), center = ctr, radius = size.width * 0.8f), radius = size.width * 0.8f, center = ctr)
     }
   })
 }

@@ -26,6 +26,16 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LightbulbCircle
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +67,26 @@ fun SettingsScreen(store: Store, open: (Sheet) -> Unit) {
     item { LargeTitle("Settings") }
     if (st?.demo == true) item { Note("Demo mode: pretend bulbs and an example house. Nothing here touches real lights.") }
     item {
+      Caps("Appearance")
+      ListGroup {
+        ListRow(divider = false) {
+          SettingsIcon(Icons.Rounded.Contrast, Color(0xFF5856D6)); Spacer(Modifier.width(12.dp))
+          Text("Theme", color = T.text, modifier = Modifier.weight(1f))
+        }
+        Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+          Segmented(listOf("system" to "System", "light" to "Light", "dark" to "Dark"), Look.theme) { Look.setTheme(it) }
+        }
+        ListRow {
+          SettingsIcon(Icons.Rounded.Palette, Color(0xFFFF2D55)); Spacer(Modifier.width(12.dp))
+          Text("Accent", color = T.text, modifier = Modifier.weight(1f))
+          Text(if (Look.accent == "custom") "Custom" else Look.accent.replaceFirstChar { it.uppercase() }, color = T.text2)
+        }
+        Swatches(ACCENTS.map { it.first to it.second }, Look.accent) { k, _ -> Look.setAccent(k) }
+        Text("CUSTOM", color = T.text3, fontSize = 12.sp, letterSpacing = 0.5.sp, modifier = Modifier.padding(start = 16.dp, top = 2.dp))
+        Swatches(CUSTOM_SWATCHES.map { it to it }, if (Look.accent == "custom") Look.custom else "") { _, h -> Look.setAccent("custom", h) }
+      }
+    }
+    item {
       Caps("Bulbs")
       ListGroup {
         store.bulbs.forEachIndexed { i, b ->
@@ -70,7 +100,7 @@ fun SettingsScreen(store: Store, open: (Sheet) -> Unit) {
           }
         }
         ListRow(divider = store.bulbs.isNotEmpty(), onClick = { open(Sheet.AddBulb()) }) {
-          Icon(Icons.Rounded.Add, null, tint = T.tint); Spacer(Modifier.width(12.dp)); Text("Add bulb", color = T.tint)
+          SettingsIcon(Icons.Rounded.Add, Color(0xFF34C759)); Spacer(Modifier.width(12.dp)); Text("Add bulb", color = T.text)
         }
       }
     }
@@ -81,7 +111,7 @@ fun SettingsScreen(store: Store, open: (Sheet) -> Unit) {
         Kv("Version", "${st?.server ?: "?"}")
         st?.who?.let { Kv("Signed in", it) }
         Kv("New bulbs use", if (st?.defaultDriver == "template") "Real Bluetooth" else "Pretend bulbs")
-        Kv("Bulb protocol", if (st?.profileReady == true) "Ready" else "Not mapped yet", color = if (st?.profileReady == true) T.green else Color(0xFFFF9F0A))
+        Kv("Bulb protocol", if (st?.profileReady == true) "Ready" else "Not mapped yet", color = if (st?.profileReady == true) T.green else T.orange)
       }
     }
     item {
@@ -163,4 +193,27 @@ fun AccessWebView(host: String, onCookie: (String) -> Unit) {
       loadUrl("$host/")
     }
   }, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(Color.Black))
+}
+
+/** A small coloured squircle with a white icon, like iOS Settings (and Paisa Pulse). */
+@Composable
+fun SettingsIcon(icon: ImageVector, color: Color) {
+  Box(Modifier.size(29.dp).clip(RoundedCornerShape(7.dp)).background(color), contentAlignment = Alignment.Center) {
+    Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+  }
+}
+
+/** A row of colour dots; the chosen one gets a ring. */
+@Composable
+private fun Swatches(items: List<Pair<String, String>>, selected: String, onPick: (String, String) -> Unit) {
+  Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    items.forEach { (key, h) ->
+      val on = key == selected
+      Box(Modifier.size(38.dp).then(if (on) Modifier.border(2.dp, T.text, CircleShape) else Modifier).padding(4.dp).clip(CircleShape).background(hex(h)).tap { onPick(key, h) },
+        contentAlignment = Alignment.Center) {
+        if (on) Icon(Icons.Rounded.Check, null, tint = if (luminance(h) > 0.4) Color(0xFF111111) else Color.White, modifier = Modifier.size(16.dp))
+      }
+    }
+  }
 }

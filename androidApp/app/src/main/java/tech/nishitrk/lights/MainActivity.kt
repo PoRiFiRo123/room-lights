@@ -45,6 +45,10 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.lightColorScheme
+import tech.nishitrk.lights.ui.Look
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,18 +96,34 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
     Api.init(this)
+    Look.init(this)
+    val sysDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    T.dark = when (Look.theme) { "light" -> false; "dark" -> true; else -> sysDark }
+    T.accentHex = Look.hex
+    bars(T.dark)
     // CI screenshots: --es demoHost http://10.0.2.2:8090 --es tab build
     intent.getStringExtra("demoHost")?.let { Api.demoHost = it }
     val prefs = getSharedPreferences("lights", MODE_PRIVATE)
     val startTab = intent.getStringExtra("tab") ?: prefs.getString("tab", "home") ?: "home"
     store.start()
     setContent {
-      MaterialTheme(colorScheme = darkColorScheme(primary = T.on, background = T.bg, surface = T.bg)) {
+      val dark = when (Look.theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
+      val accent = Look.hex
+      SideEffect { if (T.dark != dark) { T.dark = dark; bars(dark) }; T.accentHex = accent }
+      val scheme = if (dark) darkColorScheme(primary = T.on, onPrimary = T.onAccent, background = T.bg, surface = T.bg)
+        else lightColorScheme(primary = T.on, onPrimary = T.onAccent, background = T.bg, surface = T.bg)
+      MaterialTheme(colorScheme = scheme) {
         App(store, startTab) { prefs.edit { putString("tab", it) } }
       }
     }
+  }
+
+  /** Status and navigation bar icons: light on dark, dark on light. */
+  private fun bars(dark: Boolean) {
+    val t = android.graphics.Color.TRANSPARENT
+    if (dark) enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(t), navigationBarStyle = SystemBarStyle.dark(t))
+    else enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(t, t), navigationBarStyle = SystemBarStyle.light(t, t))
   }
 }
 
@@ -133,7 +153,7 @@ fun App(store: Store, startTab: String, onTab: (String) -> Unit) {
     TabBar(tab, Modifier.align(Alignment.BottomCenter)) { tab = it; onTab(it) }
     AnimatedVisibility(store.error != null, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 4.dp),
       enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
-      Text(store.error ?: "", color = Color(0xFFFFB4AD), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+      Text(store.error ?: "", color = T.red, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.glass(50.dp).tap { store.error = null }.padding(horizontal = 14.dp, vertical = 7.dp))
     }
   }
@@ -141,7 +161,7 @@ fun App(store: Store, startTab: String, onTab: (String) -> Unit) {
   sheet?.let { s ->
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = s !is Sheet.Control)
     ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = state, containerColor = T.sheet,
-      shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp), scrimColor = Color.Black.copy(alpha = 0.38f)) {
+      shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp), scrimColor = Color.Black.copy(alpha = if (T.dark) 0.38f else 0.22f)) {
       when (s) {
         is Sheet.Control -> ControlPanel(store, s.target, onEditBulb = { sheet = Sheet.EditBulb(it) },
           onEditGroup = { id -> sheet = Sheet.EditGroup(store.groups.firstOrNull { it.id == id }) })
@@ -162,7 +182,7 @@ fun TabBar(tab: String, modifier: Modifier = Modifier, onSelect: (String) -> Uni
     val w = maxWidth / TABS.size
     val i = TABS.indexOfFirst { it.first == tab }.coerceAtLeast(0)
     val x by animateDpAsState(w * i, spring(dampingRatio = 0.7f, stiffness = 420f), label = "bubble")
-    Box(Modifier.offset(x = x).width(w).fillMaxHeight().clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.13f)))
+    Box(Modifier.offset(x = x).width(w).fillMaxHeight().clip(RoundedCornerShape(50)).background(T.fill))
     Row(Modifier.fillMaxSize()) {
       TABS.forEach { (id, label, icon) ->
         val on = id == tab

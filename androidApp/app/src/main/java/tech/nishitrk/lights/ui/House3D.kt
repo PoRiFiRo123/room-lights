@@ -66,13 +66,14 @@ fun House3D(house: House, bulbs: List<Bulb>, floorFilter: String?, selected: Str
   renderer.setHouse(house, floorFilter, selected, showLabels)
   renderer.setBulbs(bulbs)
   renderer.requestFit(fitToken)
+  renderer.dark = T.dark
   val density = LocalDensity.current
   Box(modifier) {
     AndroidView(factory = { ctx -> HouseGLView(ctx, renderer) }, modifier = Modifier.fillMaxSize(), onRelease = { it.onPause() })
     if (showLabels) labels.forEach { (text, x, y) ->
-      Text(text, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+      Text(text, color = T.text.copy(alpha = 0.86f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.offset { IntOffset(x.toInt() - with(density) { (text.length * 3.4f).sp.roundToPx() }, y.toInt() - 24) }
-          .clip(RoundedCornerShape(50)).background(Color(0x8C141418)).padding(horizontal = 9.dp, vertical = 4.dp))
+          .clip(RoundedCornerShape(50)).background(T.glassFill).padding(horizontal = 9.dp, vertical = 4.dp))
     }
   }
 }
@@ -185,6 +186,8 @@ class HouseRenderer(private val onLabels: (List<Triple<String, Float, Float>>) -
     showLabels = labels
   }
   @Volatile private var showLabels = true
+  /** Light: a pale studio floor and brighter daylight. Dark: night, so the bulbs carry the room. */
+  @Volatile var dark = true
 
   private fun floorColor(kind: String?) = when (kind) {
     "hall" -> floatArrayOf(0.35f, 0.33f, 0.31f); "kitchen" -> floatArrayOf(0.31f, 0.35f, 0.37f); "bath" -> floatArrayOf(0.3f, 0.38f, 0.44f)
@@ -235,6 +238,7 @@ class HouseRenderer(private val onLabels: (List<Triple<String, Float, Float>>) -
 
   override fun onDrawFrame(gl: GL10?) {
     if (wantFit && model != null) { fit(); wantFit = false }
+    if (dark) GLES20.glClearColor(0f, 0f, 0f, 1f) else GLES20.glClearColor(0.949f, 0.949f, 0.969f, 1f)
     GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
     val e = eye()
     Matrix.setLookAtM(view, 0, e[0], e[1], e[2], target[0], target[1], target[2], 0f, 1f, 0f)
@@ -259,11 +263,12 @@ class HouseRenderer(private val onLabels: (List<Triple<String, Float, Float>>) -
       } else bulbColors[sp.fixture] = null
     }
     GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uN"), n)
+    GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uDay"), if (dark) 1f else 1.75f)
     GLES20.glUniform3fv(GLES20.glGetUniformLocation(prog, "uLP"), 8, lp, 0)
     GLES20.glUniform3fv(GLES20.glGetUniformLocation(prog, "uLC"), 8, lc, 0)
 
     // ground
-    drawMesh(cube, 36, floatArrayOf(4f, -0.13f, 3f), floatArrayOf(120f, 0.02f, 120f), floatArrayOf(0.043f, 0.05f, 0.063f), floatArrayOf(0f, 0f, 0f), 1f)
+    drawMesh(cube, 36, floatArrayOf(4f, -0.13f, 3f), floatArrayOf(120f, 0.02f, 120f), if (dark) floatArrayOf(0.043f, 0.05f, 0.063f) else floatArrayOf(0.6f, 0.61f, 0.64f), floatArrayOf(0f, 0f, 0f), 1f)
     for (b in drawBoxes) {
       if (b.alpha < 1f) { GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA); GLES20.glDepthMask(false) }
       drawMesh(cube, 36, b.c, b.z, b.color, b.emissive, b.alpha)
@@ -367,13 +372,13 @@ class HouseRenderer(private val onLabels: (List<Triple<String, Float, Float>>) -
     """
     const val FS = """
       precision mediump float;
-      uniform vec4 uColor; uniform vec3 uEm; uniform int uN; uniform vec3 uLP[8]; uniform vec3 uLC[8];
+      uniform vec4 uColor; uniform vec3 uEm; uniform int uN; uniform vec3 uLP[8]; uniform vec3 uLC[8]; uniform float uDay;
       varying vec3 vN; varying vec3 vW;
       void main() {
         vec3 n = normalize(vN);
         // sky and ground (hemisphere), a soft sun, then every bulb that's on
-        vec3 light = mix(vec3(0.16, 0.13, 0.10), vec3(0.62, 0.68, 0.82), n.y * 0.5 + 0.5) * 0.85;
-        light += vec3(1.0, 0.94, 0.86) * max(dot(n, normalize(vec3(-0.4, 0.85, 0.5))), 0.0) * 0.55;
+        vec3 light = mix(vec3(0.16, 0.13, 0.10), vec3(0.62, 0.68, 0.82), n.y * 0.5 + 0.5) * 0.85 * uDay;
+        light += vec3(1.0, 0.94, 0.86) * max(dot(n, normalize(vec3(-0.4, 0.85, 0.5))), 0.0) * 0.55 * uDay;
         for (int i = 0; i < 8; i++) {
           if (i >= uN) break;
           vec3 L = uLP[i] - vW; float d = length(L);

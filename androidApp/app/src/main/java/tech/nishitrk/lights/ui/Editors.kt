@@ -71,7 +71,7 @@ fun SheetHeader(title: String, meta: String? = null, trailing: @Composable () ->
 fun Field(label: String, value: String, onChange: (String) -> Unit, placeholder: String = "") {
   Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
     Text(label, color = T.text2, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
-    Box(Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(16.dp)).background(T.fill).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
       if (value.isEmpty()) Text(placeholder, color = T.text3, fontSize = 17.sp)
       BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = T.text, fontSize = 17.sp), cursorBrush = SolidColor(T.on), modifier = Modifier.fillMaxWidth())
     }
@@ -116,8 +116,8 @@ fun GroupEditor(store: Store, group: LightGroup?, onDone: () -> Unit) {
     Caps("Icon", Modifier.padding(start = 0.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       GROUP_ICONS.forEach { i ->
-        Box(Modifier.size(44.dp).clip(CircleShape).background(if (i == icon) T.on else Color.White.copy(alpha = 0.08f)).tap { icon = i }, contentAlignment = Alignment.Center) {
-          Icon(groupIcon(i), i, tint = if (i == icon) Color.Black else T.text)
+        Box(Modifier.size(44.dp).clip(CircleShape).background(if (i == icon) T.on else T.fill).tap { icon = i }, contentAlignment = Alignment.Center) {
+          Icon(groupIcon(i), i, tint = if (i == icon) T.onAccent else T.text)
         }
       }
     }

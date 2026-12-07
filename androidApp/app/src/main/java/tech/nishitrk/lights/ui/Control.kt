@@ -115,7 +115,7 @@ fun ControlPanel(store: Store, target: Target, onEditBulb: (Bulb) -> Unit, onEdi
       // brightness pill
       val pct = liveBri ?: if (s.on) s.percent.toFloat() else 0f
       BoxWithConstraints(
-        Modifier.size(104.dp, 300.dp).clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = 0.1f))
+        Modifier.size(104.dp, 300.dp).clip(RoundedCornerShape(32.dp)).background(T.fill)
           .pointerInput(target) {
             awaitEachGesture {
               val down = awaitFirstDown()
@@ -137,7 +137,7 @@ fun ControlPanel(store: Store, target: Target, onEditBulb: (Bulb) -> Unit, onEdi
         contentAlignment = Alignment.BottomCenter,
       ) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(pct / 100f).shadow(20.dp, spotColor = glow).background(glow))
-        Text(if (s.on || liveBri != null) "${pct.roundToInt()}%" else "Off", color = if (pct > 88) Color.Black else Color.White,
+        Text(if (s.on || liveBri != null) "${pct.roundToInt()}%" else "Off", color = if (pct > 88) Color.Black else T.text,
           fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
         Icon(Icons.Rounded.Lightbulb, null, tint = Color.Black.copy(alpha = 0.55f), modifier = Modifier.padding(bottom = 14.dp))
       }
@@ -223,7 +223,7 @@ fun ControlPanel(store: Store, target: Target, onEditBulb: (Bulb) -> Unit, onEdi
             Text("${k}K", color = T.text2, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), textAlign = TextAlign.Center)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               listOf("Warm" to 2700, "Neutral" to 4000, "Daylight" to 6000).forEach { (n, kk) ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f))
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(T.fill)
                   .tap { store.send(target, mapOf("state" to "ON", "color_temp" to kk)) }.padding(vertical = 10.dp),
                   horizontalAlignment = Alignment.CenterHorizontally) {
                   Text(n, color = T.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -256,7 +256,7 @@ fun ControlPanel(store: Store, target: Target, onEditBulb: (Bulb) -> Unit, onEdi
     if (target.kind != "bulb" && bulbs.size > 1) {
       LazyRow(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(bulbs, key = { it.id }) { b ->
-          Chip(b.name, b.state.isOn, dot = if (b.state.isOn) LightColor.of(b.state).color() else Color.White.copy(alpha = 0.3f)) { store.toggle(Target("bulb", b.id, b.name)) }
+          Chip(b.name, b.state.isOn, dot = if (b.state.isOn) LightColor.of(b.state).color() else T.text3) { store.toggle(Target("bulb", b.id, b.name)) }
         }
       }
     }

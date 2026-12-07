@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1 (Dec 2026)
+- Look: light and dark follow the system, with a Settings override; pick an accent (8 presets or your own colour). Same on web, Android and iPhone.
+- Content sits on solid surfaces; Liquid Glass only on floating controls (tab bar, toolbars, tiles over the 3D house), after Paisa Pulse.
+- 3D house and plan have light palettes (pale studio floor, daylight); bright accents get dark text.
+- Web on laptop and desktop: a glass sidebar instead of the tab bar, and controls dock on the right without covering the house.
+- Settings rows with coloured icons, like iOS Settings.
+
 ## 2.0 (Dec 2026)
 - Native apps: Android (Compose, OpenGL ES 3D) and iPhone (SwiftUI, SceneKit, Liquid Glass on iOS 26), same features as the web app.
 - Home: the house in 3D; lights glow and light their rooms; tap a bulb or room to control it.

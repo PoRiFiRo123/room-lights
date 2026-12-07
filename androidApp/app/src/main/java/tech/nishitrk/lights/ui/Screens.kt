@@ -121,7 +121,7 @@ fun HomeScreen(store: Store, open: (Sheet) -> Unit) {
         Spacer(Modifier.weight(1f))
         if (floors.size > 1) Row(Modifier.glass(50.dp).padding(4.dp)) {
           (listOf("" to "All") + floors.map { it.id to it.name.removeSuffix(" floor") }).forEach { (id, n) ->
-            Box(Modifier.height(36.dp).clip(RoundedCornerShape(50)).background(if (floor == id) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+            Box(Modifier.height(36.dp).clip(RoundedCornerShape(50)).background(if (floor == id) T.fill else Color.Transparent)
               .tap { floor = id }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
               Text(n, color = if (floor == id) T.text else T.text2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -136,16 +136,16 @@ fun HomeScreen(store: Store, open: (Sheet) -> Unit) {
         item {
           val all = Target("all", null, "Everything", "power")
           LightTile(if (Summary(store.bulbs).on) "Turn all off" else "Turn all on", groupIcon("power"), store.bulbs, { store.toggle(all) }, { store.toggle(all) },
-            Modifier.width(168.dp), "${store.bulbs.size} lights")
+            Modifier.width(168.dp), "${store.bulbs.size} lights", floating = true)
         }
         items(store.groups, key = { "g" + it.id }) { g ->
           val t = Target("group", g.id, g.name, g.icon ?: "bulb")
-          LightTile(g.name, groupIcon(g.icon), store.bulbsFor(t), { store.toggle(t) }, { open(Sheet.Control(t)) }, Modifier.width(168.dp))
+          LightTile(g.name, groupIcon(g.icon), store.bulbsFor(t), { store.toggle(t) }, { open(Sheet.Control(t)) }, Modifier.width(168.dp), floating = true)
         }
         val rooms = floors.filter { floor.isEmpty() || it.id == floor }.flatMap { f -> f.spaces.map { f to it } }
           .map { (f, s) -> Target("space", s.id, s.name, Kinds.icon(s.kind), f.name) }.filter { store.bulbsFor(it).isNotEmpty() }
         items(rooms, key = { "s" + it.id }) { t ->
-          LightTile(t.title, groupIcon(t.icon), store.bulbsFor(t), { store.toggle(t) }, { open(Sheet.Control(t)) }, Modifier.width(168.dp))
+          LightTile(t.title, groupIcon(t.icon), store.bulbsFor(t), { store.toggle(t) }, { open(Sheet.Control(t)) }, Modifier.width(168.dp), floating = true)
         }
       }
     }
@@ -220,18 +220,18 @@ fun GroupsScreen(store: Store, open: (Sheet) -> Unit) {
       val bs = store.bulbsFor(t); val s = Summary(bs)
       val cols = bs.filter { it.state.isOn }.map { LightColor.of(it.state).color() }
       Column(
-        Modifier.defaultMinSize(minHeight = 150.dp).glass(26.dp)
+        Modifier.defaultMinSize(minHeight = 160.dp).card(26.dp)
           .drawBehind {
             cols.getOrNull(0)?.let { drawCircle(Brush.radialGradient(listOf(it.copy(alpha = 0.55f), Color.Transparent), Offset(size.width * 0.2f, size.height * 0.25f), size.width), size.width, Offset(size.width * 0.2f, size.height * 0.25f)) }
             cols.getOrNull(1)?.let { drawCircle(Brush.radialGradient(listOf(it.copy(alpha = 0.5f), Color.Transparent), Offset(size.width * 0.85f, size.height * 0.8f), size.width), size.width, Offset(size.width * 0.85f, size.height * 0.8f)) }
           }
-          .tap { open(Sheet.Control(t)) }.padding(16.dp),
+          .tap { open(Sheet.Control(t)) }.padding(18.dp),
       ) {
         Row(verticalAlignment = Alignment.Top) {
           GlowIcon(groupIcon(g.icon), s.on, cols.firstOrNull() ?: T.on, modifier = Modifier.tap { store.toggle(t) })
           Spacer(Modifier.weight(1f))
           Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            bs.take(6).forEach { b -> Box(Modifier.size(10.dp).clip(CircleShape).background(if (b.state.isOn) LightColor.of(b.state).color() else Color.White.copy(alpha = 0.2f))) }
+            bs.take(6).forEach { b -> Box(Modifier.size(10.dp).clip(CircleShape).background(if (b.state.isOn) LightColor.of(b.state).color() else T.fill)) }
           }
         }
         Spacer(Modifier.height(34.dp))
