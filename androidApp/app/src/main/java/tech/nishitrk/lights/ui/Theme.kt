@@ -110,8 +110,8 @@ object Look {
     val p = ctx.getSharedPreferences("lights", android.content.Context.MODE_PRIVATE); prefs = p
     theme = p.getString("theme", "system") ?: "system"; accent = p.getString("accent", "yellow") ?: "yellow"; custom = p.getString("accentCustom", "#FF9F0A") ?: "#FF9F0A"
   }
-  fun setTheme(v: String) { theme = v; prefs?.edit()?.putString("theme", v)?.apply() }
-  fun setAccent(key: String, customHex: String? = null) {
+  fun chooseTheme(v: String) { theme = v; prefs?.edit()?.putString("theme", v)?.apply() }
+  fun chooseAccent(key: String, customHex: String? = null) {
     accent = key; if (customHex != null) custom = customHex
     prefs?.edit()?.putString("accent", key)?.putString("accentCustom", custom)?.apply()
   }

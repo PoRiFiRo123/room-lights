@@ -74,16 +74,16 @@ fun SettingsScreen(store: Store, open: (Sheet) -> Unit) {
           Text("Theme", color = T.text, modifier = Modifier.weight(1f))
         }
         Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-          Segmented(listOf("system" to "System", "light" to "Light", "dark" to "Dark"), Look.theme, onSelect = { Look.setTheme(it) })
+          Segmented(listOf("system" to "System", "light" to "Light", "dark" to "Dark"), Look.theme, onSelect = { Look.chooseTheme(it) })
         }
         ListRow {
           SettingsIcon(Icons.Rounded.Palette, Color(0xFFFF2D55)); Spacer(Modifier.width(12.dp))
           Text("Accent", color = T.text, modifier = Modifier.weight(1f))
           Text(if (Look.accent == "custom") "Custom" else Look.accent.replaceFirstChar { it.uppercase() }, color = T.text2)
         }
-        Swatches(ACCENTS.map { it.first to it.second }, Look.accent) { k, _ -> Look.setAccent(k) }
+        Swatches(ACCENTS.map { it.first to it.second }, Look.accent) { k, _ -> Look.chooseAccent(k) }
         Text("CUSTOM", color = T.text3, fontSize = 12.sp, letterSpacing = 0.5.sp, modifier = Modifier.padding(start = 16.dp, top = 2.dp))
-        Swatches(CUSTOM_SWATCHES.map { it to it }, if (Look.accent == "custom") Look.custom else "") { _, h -> Look.setAccent("custom", h) }
+        Swatches(CUSTOM_SWATCHES.map { it to it }, if (Look.accent == "custom") Look.custom else "") { _, h -> Look.chooseAccent("custom", h) }
       }
     }
     item {
