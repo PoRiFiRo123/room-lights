@@ -74,7 +74,7 @@ fun SettingsScreen(store: Store, open: (Sheet) -> Unit) {
           Text("Theme", color = T.text, modifier = Modifier.weight(1f))
         }
         Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-          Segmented(listOf("system" to "System", "light" to "Light", "dark" to "Dark"), Look.theme) { Look.setTheme(it) }
+          Segmented(listOf("system" to "System", "light" to "Light", "dark" to "Dark"), Look.theme, onSelect = { Look.setTheme(it) })
         }
         ListRow {
           SettingsIcon(Icons.Rounded.Palette, Color(0xFFFF2D55)); Spacer(Modifier.width(12.dp))
