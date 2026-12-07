@@ -40,7 +40,11 @@ struct HouseSceneView: UIViewRepresentable {
         let key = HouseKey(house: house, floor: floorFilter, selected: selected, labels: showLabels)
         if key != c.lastKey { c.rebuild(house, floor: floorFilter, selected: selected, labels: showLabels); c.lastKey = key }
         c.updateBulbs(bulbs)
-        if fitToken != c.fitToken || !c.fitted { c.fit(); c.fitToken = fitToken; c.fitted = true }
+        // fit when asked, and whenever the view gets its real size (it is zero on the first pass)
+        if fitToken != c.fitToken || !c.fitted || (v.bounds.width > 0 && v.bounds.size != c.lastSize) {
+            if v.bounds.width > 0 { c.lastSize = v.bounds.size }
+            c.fit(); c.fitToken = fitToken; c.fitted = true
+        }
     }
 
     struct HouseKey: Equatable { var house: House; var floor: String?; var selected: String?; var labels: Bool }
@@ -56,18 +60,20 @@ struct HouseSceneView: UIViewRepresentable {
         var bulbNodes: [(node: SCNNode, bulb: String?, space: String)] = []
         var fitted = false
         var fitToken = 0
+        var lastSize: CGSize = .zero
 
         override init() {
             super.init()
             let cam = SCNCamera(); cam.fieldOfView = 42; cam.zNear = 0.1; cam.zFar = 200
-            cam.wantsHDR = true; cam.bloomIntensity = 0.9; cam.bloomThreshold = 0.7; cam.bloomBlurRadius = 10
+            cam.wantsHDR = true; cam.wantsExposureAdaptation = false; cam.exposureOffset = -0.4
+            cam.bloomIntensity = 0.35; cam.bloomThreshold = 0.9; cam.bloomBlurRadius = 8
             cameraNode.camera = cam
             scene.rootNode.addChildNode(cameraNode)
             scene.rootNode.addChildNode(root)
             scene.fogStartDistance = 30; scene.fogEndDistance = 70; scene.fogColor = UIColor(red: 0.02, green: 0.024, blue: 0.031, alpha: 1)
-            let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 520
+            let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 260
             amb.light!.color = UIColor(red: 0.78, green: 0.84, blue: 1, alpha: 1); scene.rootNode.addChildNode(amb)
-            let sun = SCNNode(); sun.light = SCNLight(); sun.light!.type = .directional; sun.light!.intensity = 900
+            let sun = SCNNode(); sun.light = SCNLight(); sun.light!.type = .directional; sun.light!.intensity = 520
             sun.light!.color = UIColor(red: 1, green: 0.94, blue: 0.86, alpha: 1)
             sun.eulerAngles = SCNVector3(-Float.pi / 3, -Float.pi / 5, 0); scene.rootNode.addChildNode(sun)
             let ground = SCNNode(geometry: SCNCylinder(radius: 60, height: 0.02))
@@ -141,7 +147,7 @@ struct HouseSceneView: UIViewRepresentable {
             if labels {
                 for l in m.labels where visible.contains(l.f) {
                     let t = SCNText(string: l.text, extrusionDepth: 0); t.font = .systemFont(ofSize: 1, weight: .semibold); t.flatness = 0.05
-                    t.firstMaterial = Self.mat(.white, emission: UIColor(white: 0.9, alpha: 1))
+                    t.firstMaterial = Self.mat(.white, emission: UIColor(white: 0.45, alpha: 1))
                     let n = SCNNode(geometry: t)
                     let (mn, mx) = t.boundingBox
                     n.pivot = SCNMatrix4MakeTranslation((mx.x - mn.x) / 2 + mn.x, 0, 0)
@@ -163,9 +169,9 @@ struct HouseSceneView: UIViewRepresentable {
                 if on, let b {
                     let c = LightColor.of(b.state)
                     let col = UIColor(red: CGFloat(c.r) / 255, green: CGFloat(c.g) / 255, blue: CGFloat(c.b) / 255, alpha: 1)
-                    m.diffuse.contents = col; m.emission.contents = col; m.emission.intensity = 3
+                    m.diffuse.contents = col; m.emission.contents = col; m.emission.intensity = 1.2
                     node.light!.color = col
-                    node.light!.intensity = lit < 10 ? 300 + 1400 * CGFloat(b.state.brightness) / 255 : 0
+                    node.light!.intensity = lit < 10 ? 60 + 340 * CGFloat(b.state.brightness) / 255 : 0
                     lit += 1
                 } else {
                     m.diffuse.contents = UIColor(white: 0.28, alpha: 1); m.emission.contents = UIColor.black
@@ -178,7 +184,8 @@ struct HouseSceneView: UIViewRepresentable {
             guard let m = model else { return }
             let cx = (m.min[0] + m.max[0]) / 2, cz = (m.min[2] + m.max[2]) / 2, cy = (m.min[1] + m.max[1]) / 3
             let r = max(hypot(m.max[0] - m.min[0], m.max[2] - m.min[2]) / 2, 3)
-            let aspect = max(0.3, Double((view?.bounds.width ?? 390) / max(1, view?.bounds.height ?? 844)))
+            let b = view?.bounds.size ?? .zero
+            let aspect = b.width > 0 && b.height > 0 ? Double(b.width / b.height) : 390.0 / 844.0
             let vfov = 42.0 * .pi / 180, hfov = 2 * atan(tan(vfov / 2) * aspect)
             let dist = r / sin(min(vfov, hfov) / 2) * 0.92
             let dir = SIMD3<Double>(-0.55, 0.78, 0.9)

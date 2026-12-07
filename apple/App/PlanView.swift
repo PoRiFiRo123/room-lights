@@ -47,6 +47,7 @@ struct PlanView: View {
                 .onChange(of: geo.size) { _, s in size = s }
                 .onChange(of: fitToken) { _, _ in fit() }
                 .onChange(of: floorId) { _, _ in fit() }
+                .onChange(of: store.houseLoaded) { _, _ in fit() }
                 .onChange(of: selected) { _, id in if let id { withAnimation(.snappy) { focus(id) } } }
         }
         .accessibilityLabel("Floor plan")

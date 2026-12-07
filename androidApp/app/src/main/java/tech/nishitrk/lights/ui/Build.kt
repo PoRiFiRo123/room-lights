@@ -242,7 +242,7 @@ fun PlanCanvas(store: Store, floorId: String, selected: String?, fitToken: Int, 
     val s = min((w - 60 * density) / (x1 - x0 + 1.4).toFloat(), (h - top - bottom) / (y1 - y0 + 1.4).toFloat()).coerceIn(14 * density, 140 * density)
     scale = s; tx = w / 2 - ((x0 + x1) / 2).toFloat() * s; ty = top + (h - top - bottom) / 2 - ((y0 + y1) / 2).toFloat() * s
   }
-  LaunchedEffect(fitToken, floorId, size) { fit() }
+  LaunchedEffect(fitToken, floorId, size, store.houseLoaded) { fit() }
   LaunchedEffect(selected) {
     // keep the selected room and its + buttons above the inspector (the lower half)
     val sp = store.space(selected)?.second ?: return@LaunchedEffect
