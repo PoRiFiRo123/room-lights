@@ -393,7 +393,7 @@ struct PlaceBulbSheet: View {
                     ForEach(bulbs) { b in
                         Button { place(b.id) } label: {
                             VStack(alignment: .leading) {
-                                Text(b.name).foregroundStyle(.primary)
+                                Text(b.name).foregroundStyle(Color.primary)
                                 Text(placed.contains(b.id) ? "Now in \(b.room) · moves here" : "Not placed").font(.footnote).foregroundStyle(Theme.text2)
                             }
                         }

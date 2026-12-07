@@ -47,7 +47,7 @@ struct SettingsView: View {
                             HStack {
                                 Image(systemName: "lightbulb").foregroundStyle(Theme.text2)
                                 VStack(alignment: .leading) {
-                                    Text(b.name).foregroundStyle(.primary)
+                                    Text(b.name).foregroundStyle(Color.primary)
                                     Text("\(b.room) · \(b.connected ? "connected" : "not reachable")\(b.driver == "mock" ? " · pretend" : "")")
                                         .font(.footnote).foregroundStyle(Theme.text2)
                                 }
@@ -60,7 +60,7 @@ struct SettingsView: View {
                 }
                 Section("Frame") {
                     Button { connect = true } label: { LabeledContent("Server", value: API.shared.host.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")) }
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.primary)
                     LabeledContent("Version", value: "\(store.status?.server ?? 0)")
                     if let who = store.status?.who { LabeledContent("Signed in", value: who) }
                     LabeledContent("New bulbs use", value: store.status?.defaultDriver == "template" ? "Real Bluetooth" : "Pretend bulbs")
@@ -74,7 +74,6 @@ struct SettingsView: View {
                 } footer: { Text("Room Lights · the same app on the web, Android and iPhone") }
             }
             .navigationTitle("Settings")
-            .scrollContentBackground(.hidden)
             .sheet(isPresented: $adding) { AddBulbFlow() }
             .sheet(item: $editing) { BulbEditor(bulb: $0) }
             .sheet(isPresented: $connect) { ConnectView() }
@@ -200,7 +199,7 @@ struct SettingsLabel: View {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: 29, height: 29).background(color, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            Text(title).foregroundStyle(.primary)
+            Text(title).foregroundStyle(Color.primary)
         }
     }
 }

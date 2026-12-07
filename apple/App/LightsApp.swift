@@ -206,7 +206,7 @@ struct LightsView: View {
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add bulb") } }
             .refreshable { await store.refresh() }
             .scrollContentBackground(.hidden)
-            .background(Color.clear)
+            .background { StoreAmbient() }
             .sheet(isPresented: $adding) { AddBulbFlow() }
         }
     }
@@ -239,6 +239,7 @@ struct GroupsView: View {
                 }.padding(.horizontal, 18)
             }
             .navigationTitle("Groups")
+            .background { StoreAmbient() }
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { editing = true } label: { Image(systemName: "plus") }.accessibilityLabel("New group") } }
             .sheet(isPresented: $editing) { GroupEditor(group: nil) }
         }
@@ -272,5 +273,13 @@ struct GroupsView: View {
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 26))
         .onTapGesture { control = t }
+    }
+}
+
+/// Each tab paints its own backdrop (the tab view draws an opaque system background over anything behind it in light mode).
+struct StoreAmbient: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        AmbientBackground(colors: store.bulbs.filter { $0.state.isOn }.prefix(4).map { Color(rgb: LightColor.of($0.state)) }).ignoresSafeArea()
     }
 }
