@@ -3,24 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#050608">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Lights">
 <link rel="manifest" href="/static/manifest.json">
 <link rel="icon" href="/static/icon.svg">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
 <link rel="stylesheet" href="/static/css/app.css">
 <title>Lights</title>
+<script>
+  // set light/dark before the first paint so the page never flashes the wrong theme
+  (function () {
+    var t = "system"; try { t = localStorage.getItem("rl.theme") || "system"; } catch (e) {}
+    var dark = t === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : t === "dark";
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  })();
+</script>
 <script type="importmap">{ "imports": { "three": "/static/vendor/three.module.min.js" } }</script>
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
+<nav class="sidebar glass" id="sidebar" aria-label="Sections"></nav>
 <main id="app"><div class="view" id="view"></div></main>
 <nav class="tabbar glass" id="tabbar" aria-label="Tabs"></nav>
 <div class="scrim" id="scrim"></div>
-<section class="sheet glass" id="sheet" aria-modal="true" role="dialog"><div class="grab" aria-hidden="true"></div><div class="sheet-body" id="sheetBody"></div></section>
+<section class="sheet glass" id="sheet" aria-modal="true" role="dialog">
+  <button class="sheet-x" id="sheetX" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <div class="grab" aria-hidden="true"></div><div class="sheet-body" id="sheetBody"></div>
+</section>
 <div class="toast glass" id="toast" role="status"></div>
 <div class="offline glass" id="offline"></div>
 <script type="module" src="/static/js/app.js"></script>

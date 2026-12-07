@@ -25,13 +25,13 @@ export class HouseView {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, maxPolarAngle: Math.PI * 0.47, minDistance: 4, maxDistance: 45,
                                    screenSpacePanning: true, rotateSpeed: 0.7 });
-    this.scene.add(new THREE.HemisphereLight(0xc8d8ff, 0x2a2016, 1.15));
-    const sun = new THREE.DirectionalLight(0xfff0dc, 1.1); sun.position.set(-8, 16, 10); this.scene.add(sun);
+    this.hemi = new THREE.HemisphereLight(0xc8d8ff, 0x2a2016, 1.15); this.scene.add(this.hemi);
+    this.sun = new THREE.DirectionalLight(0xfff0dc, 1.1); this.sun.position.set(-8, 16, 10); this.scene.add(this.sun);
     const fill = new THREE.DirectionalLight(0x9fb8ff, 0.35); fill.position.set(10, 8, -12); this.scene.add(fill);
     // ground
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 64), new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 1 }));
-    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.12; this.scene.add(ground);
-    this.grid = new THREE.GridHelper(80, 80, 0x1c2128, 0x12161b); this.grid.position.y = -0.11; this.scene.add(this.grid);
+    this.ground = new THREE.Mesh(new THREE.CircleGeometry(60, 64), new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 1 }));
+    this.ground.rotation.x = -Math.PI / 2; this.ground.position.y = -0.12; this.scene.add(this.ground);
+    this.grid = null;
     this.root = new THREE.Group(); this.scene.add(this.root);
     this.mats = {
       wall: new THREE.MeshStandardMaterial({ color: 0xf2ece2, roughness: 0.9 }),
@@ -59,6 +59,22 @@ export class HouseView {
     grd.addColorStop(0, "rgba(255,255,255,1)"); grd.addColorStop(0.25, "rgba(255,255,255,.45)"); grd.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+
+  /** Light: a pale studio floor and brighter daylight. Dark: night, so the bulbs carry the room. */
+  setTheme(dark) {
+    this.dark = dark;
+    if (this.grid) this.scene.remove(this.grid);
+    this.grid = new THREE.GridHelper(80, 80, dark ? 0x1c2128 : 0xc9ccd3, dark ? 0x12161b : 0xdcdfe5);
+    this.grid.position.y = -0.11; this.scene.add(this.grid);
+    this.ground.material.color.set(dark ? 0x0b0d10 : 0xe9ebf0);
+    this.scene.fog.color.set(dark ? 0x000000 : 0xf2f2f7);
+    this.hemi.intensity = dark ? 1.15 : 2.1;
+    this.hemi.groundColor.set(dark ? 0x2a2016 : 0x8a8478);
+    this.sun.intensity = dark ? 1.1 : 1.9;
+    this.renderer.toneMappingExposure = dark ? 1.15 : 1.0;
+    this.lightBoost = dark ? 1 : 0.55;
+    this.updateBulbs();
   }
 
   attach(host) {
@@ -168,7 +184,7 @@ export class HouseView {
       if (on) lit.push({ g, col, bri: b.state.brightness / 255 });
     }
     for (const { g, col, bri } of lit.slice(0, MAX_LIGHTS)) {
-      const l = new THREE.PointLight(col, 6 * bri + 1, 7.5, 1.6);
+      const l = new THREE.PointLight(col, (6 * bri + 1) * (this.lightBoost ?? 1), 7.5, 1.6);
       l.position.copy(g.position); this.root.add(l); this.lights.push(l);
     }
     this.needsMusic = Object.values(this.bulbState).some(b => b.state.state === "ON" && b.state.effect === "music");
@@ -192,7 +208,8 @@ export class HouseView {
     // radius of the house's footprint, then back off far enough for the narrower of the two fields of view
     const r = Math.max(Math.hypot(max[0] - min[0], max[2] - min[2]) / 2, 3);
     const vfov = this.camera.fov * Math.PI / 180, hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.camera.aspect);
-    const dist = r / Math.sin(Math.min(vfov, hfov) / 2) * 0.92;
+    // wide screens leave room for the floating title, floor picker and tiles around the house
+    const dist = r / Math.sin(Math.min(vfov, hfov) / 2) * (this.camera.aspect > 1 ? 1.3 : 0.92);
     const dir = new THREE.Vector3(-0.55, 0.78, 0.9).normalize();
     this.controls.target.set(cx, cy, cz + r * 0.12);
     this.camera.position.set(cx + dir.x * dist, cy + dir.y * dist, cz + dir.z * dist);

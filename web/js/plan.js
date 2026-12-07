@@ -3,7 +3,8 @@
 import { T, wallLine, cutsFor, fixturePoint, magnet, snap, elevations } from "./geometry.js";
 import { colourOf, css, esc, clamp } from "./ui.js";
 
-const FILL = { room: "#3a2f26", hall: "#2f2c29", kitchen: "#263236", bath: "#223443", stairs: "#33291f", balcony: "#2a2e33" };
+// room colours, walls and text come from CSS (--k-room, --plan-wall, …) so the plan follows light and dark
+const KINDS = new Set(["room", "hall", "kitchen", "bath", "stairs", "balcony"]);
 
 export class PlanEditor {
   constructor(host, { onSelect, onChange, onAttach } = {}) {
@@ -30,7 +31,8 @@ export class PlanEditor {
   focus(id) {
     const sp = this.floor?.spaces.find(q => q.id === id); if (!sp) return;
     const w = this.host.clientWidth, h = this.host.clientHeight;
-    const top = 76, bottom = h * 0.5;            // the inspector covers the lower half
+    // phones: the inspector covers the lower half; desktop: it docks on the right and the plan shrinks instead
+    const top = 76, bottom = matchMedia("(min-width: 1000px)").matches ? h - 100 : h * 0.5;
     const room = 2 * 40;                         // + buttons outside the walls
     const fitS = Math.min((w - room - 20) / sp.w, (bottom - top - room) / sp.d);
     if (this.view.s > fitS) this.view.s = clamp(fitS, 12, 180);
@@ -68,7 +70,7 @@ export class PlanEditor {
     // the floor below, faintly, to line things up across floors
     const floors = [...this.house.floors].sort((a, b) => a.level - b.level), i = floors.findIndex(x => x.id === f.id);
     if (i > 0) for (const sp of floors[i - 1].spaces)
-      out.push(`<rect x="${this.X(sp.x)}" y="${this.Y(sp.y)}" width="${sp.w * s}" height="${sp.d * s}" fill="none" stroke="rgba(255,255,255,.12)" stroke-dasharray="4 4"/>`);
+      out.push(`<rect x="${this.X(sp.x)}" y="${this.Y(sp.y)}" width="${sp.w * s}" height="${sp.d * s}" class="below"/>`);
 
     for (const sp of f.spaces) out.push(this.space(f, sp));
     // bulbs
@@ -91,18 +93,18 @@ export class PlanEditor {
   space(f, sp) {
     const s = this.view.s, x = this.X(sp.x), y = this.Y(sp.y), w = sp.w * s, d = sp.d * s;
     const o = [`<g class="space ${sp.id === this.sel ? "sel" : ""}" data-space="${sp.id}">`];
-    o.push(`<rect class="floorfill" x="${x}" y="${y}" width="${w}" height="${d}" rx="2" fill="${FILL[sp.kind] || FILL.room}"/>`);
+    o.push(`<rect class="floorfill k-${KINDS.has(sp.kind) ? sp.kind : "room"}" x="${x}" y="${y}" width="${w}" height="${d}" rx="3"/>`);
     if (sp.kind === "stairs") {
       const n = 10, horiz = sp.dir === "e" || sp.dir === "w";
       for (let i = 1; i < n; i++) {
-        if (horiz) out(o, `<line x1="${x + (w * i) / n}" y1="${y}" x2="${x + (w * i) / n}" y2="${y + d}" stroke="rgba(255,255,255,.22)"/>`);
-        else out(o, `<line x1="${x}" y1="${y + (d * i) / n}" x2="${x + w}" y2="${y + (d * i) / n}" stroke="rgba(255,255,255,.22)"/>`);
+        if (horiz) out(o, `<line x1="${x + (w * i) / n}" y1="${y}" x2="${x + (w * i) / n}" y2="${y + d}" class="stair-line"/>`);
+        else out(o, `<line x1="${x}" y1="${y + (d * i) / n}" x2="${x + w}" y2="${y + (d * i) / n}" class="stair-line"/>`);
       }
       const cx = x + w / 2, cy = y + d / 2, L = Math.min(w, d) * 0.32 + (horiz ? w : d) * 0.18;
       const v = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[sp.dir || "n"];
-      o.push(`<path d="M${cx - v[0] * L} ${cy - v[1] * L} L${cx + v[0] * L} ${cy + v[1] * L}" stroke="#ffd60a" stroke-width="2.5"/>`);
-      o.push(`<circle cx="${cx + v[0] * L}" cy="${cy + v[1] * L}" r="4" fill="#ffd60a"/>`);
-      o.push(`<rect x="${x}" y="${y}" width="${w}" height="${d}" fill="none" stroke="rgba(255,255,255,.35)"/>`);
+      o.push(`<path d="M${cx - v[0] * L} ${cy - v[1] * L} L${cx + v[0] * L} ${cy + v[1] * L}" class="accent-line" stroke-width="2.5" stroke-linecap="round"/>`);
+      o.push(`<circle cx="${cx + v[0] * L}" cy="${cy + v[1] * L}" r="4" class="accent-dot"/>`);
+      o.push(`<rect x="${x}" y="${y}" width="${w}" height="${d}" class="stair-edge"/>`);
     } else {
       const rail = sp.kind === "balcony";
       for (const wall of ["n", "e", "s", "w"]) {

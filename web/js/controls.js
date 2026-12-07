@@ -55,23 +55,23 @@ function render(app) {
   } else {
     const live = on && s.effect === "music";
     pane = `<div class="music-box"><div class="eq ${live ? "live" : ""}"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <button class="glass-btn ${live ? "glass" : "prominent"}" id="musicBtn" style="width:100%">${icon(live ? "close" : "music")} ${live ? "Stop music sync" : "Sync to music"}</button>
+      <button class="bt ${live ? "" : "prominent"}" id="musicBtn" style="width:100%">${icon(live ? "close" : "music")} ${live ? "Stop music sync" : "Sync to music"}</button>
       <div style="color:var(--text-2);font-size:13px;text-align:center">Colours follow what Frame hears. Every bulb here moves together.</div></div>`;
   }
 
   const members = target.kind !== "bulb" && bulbs.length > 1 ? `<div class="members">${bulbs.map(b => {
     const bc = colourOf(b.state), bon = b.state.state === "ON";
-    return `<button class="chip ${bon ? "on" : ""}" data-member="${b.id}"><i style="background:${bon ? css(bc) : "rgba(255,255,255,.3)"}"></i>${esc(b.name)}</button>`;
+    return `<button class="chip ${bon ? "on" : ""}" data-member="${b.id}"><i style="background:${bon ? css(bc) : "var(--text-3)"}"></i>${esc(b.name)}</button>`;
   }).join("")}</div>` : "";
 
   const extra = target.kind === "bulb" ? `<div class="btn-row">
-      <button class="glass-btn glass" data-act="blink">${icon("blink")} Blink</button>
-      <button class="glass-btn glass" data-act="edit">${icon("pencil")} Edit</button></div>`
-    : target.kind === "group" ? `<div class="btn-row"><button class="glass-btn glass" data-act="editgroup">${icon("pencil")} Edit group</button></div>` : "";
+      <button class="bt" data-act="blink">${icon("blink")} Blink</button>
+      <button class="bt" data-act="edit">${icon("pencil")} Edit</button></div>`
+    : target.kind === "group" ? `<div class="btn-row"><button class="bt" data-act="editgroup">${icon("pencil")} Edit group</button></div>` : "";
 
   el.innerHTML = `
     <div class="sheet-head">
-      <div class="tile ${on ? "on" : ""}" style="padding:0;min-height:0;background:none;border:0;--c:${css(c)}"><div class="ico">${icon(target.icon || "bulb")}</div></div>
+      <div class="head-ico ${on ? "on" : ""}" style="--c:${css(c)}">${icon(target.icon || "bulb")}</div>
       <div class="grow"><h3>${esc(target.title)}</h3><div class="meta">${meta}</div></div>
       <button class="switch ${on ? "on" : ""}" id="pw" aria-label="Power"></button>
     </div>

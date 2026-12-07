@@ -123,18 +123,20 @@ export function openSheet(html, { peek = false, onClose } = {}) {
   $("#sheetBody").scrollTop = 0;
   sheet.classList.toggle("peek", peek);
   sheet.style.setProperty("--drag", "0px");
-  requestAnimationFrame(() => { sheet.classList.add("open"); scrim.classList.toggle("open", !peek); });
+  requestAnimationFrame(() => { sheet.classList.add("open"); scrim.classList.toggle("open", !peek); document.body.classList.add("sheet-open"); });
   sheetClose = onClose || null;
   return $("#sheetBody");
 }
 export function closeSheet() {
-  $("#sheet").classList.remove("open"); $("#scrim").classList.remove("open");
+  $("#sheet").classList.remove("open"); $("#scrim").classList.remove("open"); document.body.classList.remove("sheet-open");
   const c = sheetClose; sheetClose = null; c?.();
 }
 export const sheetOpen = () => $("#sheet").classList.contains("open");
 
 export function initSheet() {
   $("#scrim").onclick = closeSheet;
+  $("#sheetX").onclick = closeSheet;
+  addEventListener("keydown", e => { if (e.key === "Escape" && sheetOpen()) closeSheet(); });
   const sheet = $("#sheet"), grab = $(".grab", sheet);
   let y0 = null, dy = 0;
   grab.addEventListener("pointerdown", e => { y0 = e.clientY; dy = 0; sheet.classList.add("dragging"); grab.setPointerCapture(e.pointerId); });
