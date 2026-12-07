@@ -443,3 +443,7 @@ input[type=range].line::-moz-range-thumb { width: 26px; height: 26px; border: 0;
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation: none !important; }
 }
+
+/* Settings row icons: a small coloured squircle with a white glyph, like iOS Settings (and Paisa Pulse) */
+.sico { width: 29px; height: 29px; border-radius: 7px; background: var(--ic); color: #fff; display: grid; place-items: center; flex: none; }
+.sico svg { width: 18px; height: 18px; stroke-width: 2.2; }

@@ -679,24 +679,24 @@ function renderSettings() {
     ${st.demo ? `<div class="note">Demo mode: pretend bulbs and an example house. Nothing here touches real lights.</div>` : ""}
     <div class="caps">Appearance</div>
     <div class="list">
-      <div class="row"><div class="grow">Theme</div>
-        <div class="seg" style="width:230px">${[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([k, n]) =>
+      <div class="row"><span class="sico" style="--ic:#5856d6">${icon("contrast")}</span><div class="grow">Theme</div>
+        <div class="seg" style="width:198px;flex:none">${[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([k, n]) =>
           `<button class="${themeSetting() === k ? "on" : ""}" data-theme-set="${k}">${n}</button>`).join("")}</div></div>
-      <div class="row" style="padding-bottom:4px"><div class="grow">Accent</div><div class="val">${acc === "custom" ? "Custom" : (ACCENTS.find(a => a[0] === acc) || ACCENTS[0])[1]}</div></div>
+      <div class="row" style="padding-bottom:4px"><span class="sico" style="--ic:#ff2d55">${icon("palette")}</span><div class="grow">Accent</div><div class="val">${acc === "custom" ? "Custom" : (ACCENTS.find(a => a[0] === acc) || ACCENTS[0])[1]}</div></div>
       <div class="accents">${ACCENTS.map(([k, n, h]) => `<button class="${acc === k ? "on" : ""}" style="background:${h}" data-acc="${k}" aria-label="${n}"></button>`).join("")}
         <label class="${acc === "custom" ? "on" : ""}" aria-label="Custom colour" title="Custom colour"><input type="color" id="accCustom" value="${custom}"></label></div>
     </div>
     <div class="caps">Bulbs</div>
     <div class="list">${bulbs.map(b => `<button class="row btn" data-eb="${b.id}">${icon("bulb")}<div class="grow"><div class="t">${esc(b.name)}</div>
         <div class="s">${esc(b.room)} · ${b.connected ? "connected" : "not reachable"}${b.driver === "mock" ? " · pretend" : ""}</div></div>${icon("chevron", "chev")}</button>`).join("")}
-      <button class="row btn" id="sAdd">${icon("plus")}<div class="grow" style="color:var(--blue)">Add bulb</div></button></div>
+      <button class="row btn" id="sAdd"><span class="sico" style="--ic:#34c759">${icon("plus")}</span><div class="grow">Add bulb</div></button></div>
     <div class="caps">Frame</div>
     <div class="list">
       <div class="row"><div class="grow">Server</div><div class="val">${location.host}</div></div>
       <div class="row"><div class="grow">Version</div><div class="val">${st.server ?? "?"}</div></div>
       ${st.who ? `<div class="row"><div class="grow">Signed in</div><div class="val">${esc(st.who)}</div></div>` : ""}
       <div class="row"><div class="grow">New bulbs use</div><div class="val">${st.default_driver === "template" ? "Real Bluetooth" : "Pretend bulbs"}</div></div>
-      <div class="row"><div class="grow">Bulb protocol</div><div class="val" style="color:${st.profile_ready ? "var(--green)" : "#ff9f0a"}">${st.profile_ready ? "Ready" : "Not mapped yet"}</div></div>
+      <div class="row"><div class="grow">Bulb protocol</div><div class="val" style="color:${st.profile_ready ? "var(--green)" : "var(--orange, #ff9f0a)"}">${st.profile_ready ? "Ready" : "Not mapped yet"}</div></div>
     </div>
     <div class="caps">This phone</div>
     <div class="list"><div class="row"><div class="grow">Install</div><div class="val" style="font-size:14px">Share › Add to Home Screen</div></div></div>

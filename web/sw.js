@@ -1,5 +1,5 @@
 // Keeps the app shell on the phone so it opens instantly; the API always goes to the Pi.
-const CACHE = "roomlights-v3";
+const CACHE = "roomlights-v4";
 const SHELL = ["/", "/static/css/app.css", "/static/js/app.js", "/static/js/ui.js", "/static/js/controls.js", "/static/js/scene.js",
   "/static/js/plan.js", "/static/js/geometry.js", "/static/js/theme.js", "/static/vendor/three.module.min.js", "/static/vendor/three.core.min.js",
   "/static/vendor/OrbitControls.js", "/static/manifest.json", "/static/icon-192.png"];
