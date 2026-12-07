@@ -37,8 +37,8 @@ struct BuildView: View {
                                 Button(f.name) { floorId = f.id; selected = nil }
                                     .font(.subheadline.weight(.semibold)).lineLimit(1)
                                     .padding(.horizontal, 12).frame(height: 36)
-                                    .foregroundStyle(f.id == floor?.id ? .white : Theme.text2)
-                                    .background(f.id == floor?.id ? Color.white.opacity(0.18) : .clear, in: Capsule())
+                                    .foregroundStyle(f.id == floor?.id ? Color.primary : Theme.text2)
+                                    .background(f.id == floor?.id ? Theme.fill : .clear, in: Capsule())
                                     .buttonStyle(.plain)
                             }
                             Button { floorsOpen = true } label: { Image(systemName: "square.3.layers.3d").frame(width: 36, height: 36) }
@@ -78,14 +78,12 @@ struct BuildView: View {
                 InspectorSheet(spaceId: sid, selected: $selected, attach: $attach, control: $control)
                     .presentationDetents([.fraction(0.44), .large])
                     .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.44)))
-                    .presentationBackground(.ultraThinMaterial)
                     .presentationCornerRadius(38)
             }
         }
         .sheet(item: $attach) { ref in
             AttachSheet(ref: ref) { newId in attach = nil; selected = newId }
                 .presentationDetents([.fraction(0.5)])
-                .presentationBackground(.ultraThinMaterial)
         }
         .sheet(isPresented: $floorsOpen) { FloorsSheet(floorId: $floorId) }
     }
@@ -181,8 +179,8 @@ struct InspectorSheet: View {
                                         name = store.house.floors[fi].spaces[si].name
                                     }
                                     .font(.subheadline.weight(.semibold)).padding(.horizontal, 12).frame(height: 32)
-                                    .foregroundStyle(s.kind == k ? .black : .white)
-                                    .background(s.kind == k ? Color.white.opacity(0.9) : Color.white.opacity(0.08), in: Capsule())
+                                    .foregroundStyle(s.kind == k ? Color(.systemBackground) : Color.primary)
+                                    .background(s.kind == k ? Color.primary : Theme.fill, in: Capsule())
                                     .buttonStyle(.plain)
                                 }
                             }
@@ -339,8 +337,8 @@ struct AttachSheet: View {
                                 ForEach(Kinds.all, id: \.0) { k, n in
                                     Button(n) { pick(k, s, horizontal) }
                                         .font(.subheadline.weight(.semibold)).padding(.horizontal, 12).frame(height: 32)
-                                        .foregroundStyle(kind == k ? .black : .white)
-                                        .background(kind == k ? Color.white.opacity(0.9) : Color.white.opacity(0.08), in: Capsule())
+                                        .foregroundStyle(kind == k ? Color(.systemBackground) : Color.primary)
+                                        .background(kind == k ? Color.primary : Theme.fill, in: Capsule())
                                         .buttonStyle(.plain)
                                 }
                             }
@@ -395,7 +393,7 @@ struct PlaceBulbSheet: View {
                     ForEach(bulbs) { b in
                         Button { place(b.id) } label: {
                             VStack(alignment: .leading) {
-                                Text(b.name).foregroundStyle(.white)
+                                Text(b.name).foregroundStyle(.primary)
                                 Text(placed.contains(b.id) ? "Now in \(b.room) · moves here" : "Not placed").font(.footnote).foregroundStyle(Theme.text2)
                             }
                         }

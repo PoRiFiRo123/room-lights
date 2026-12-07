@@ -56,7 +56,6 @@ struct ControlSheet: View {
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .presentationBackground(.ultraThinMaterial)
         .presentationCornerRadius(38)
         .sheet(item: $editingBulb) { BulbEditor(bulb: $0, onRemoved: { dismiss() }) }
         .sheet(item: $editingGroup) { GroupEditor(group: $0) }
@@ -80,7 +79,7 @@ struct ControlSheet: View {
         let pct = liveBri ?? (s.on ? Double(s.percent) : 0)
         return GeometryReader { geo in
             ZStack(alignment: .bottom) {
-                RoundedRectangle(cornerRadius: 30, style: .continuous).fill(.white.opacity(0.1))
+                RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Theme.fill)
                 Rectangle().fill(glow).frame(height: geo.size.height * pct / 100).shadow(color: glow.opacity(0.6), radius: 20)
                 VStack {
                     Text(s.on || liveBri != nil ? "\(Int(pct))%" : "Off").font(.headline).blendMode(.difference).foregroundStyle(.white)
@@ -144,7 +143,7 @@ struct ControlSheet: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 10) {
                 ForEach(swatches, id: \.self) { c in
                     Button { store.send(target, ["state": "ON", "color": c.dict]) } label: {
-                        Circle().fill(Color(rgb: c)).frame(width: 34, height: 34).overlay(Circle().strokeBorder(.white.opacity(0.2)))
+                        Circle().fill(Color(rgb: c)).frame(width: 34, height: 34).overlay(Circle().strokeBorder(.black.opacity(0.08)))
                     }.buttonStyle(.plain).accessibilityLabel("Colour")
                 }
             }
@@ -184,7 +183,7 @@ struct ControlSheet: View {
                     Button { store.send(target, ["state": "ON", "color_temp": kk]) } label: {
                         VStack(spacing: 2) { Text(name).font(.footnote.bold()); Text("\(kk)K").font(.caption2).foregroundStyle(Theme.text2) }
                             .frame(maxWidth: .infinity).padding(.vertical, 10)
-                            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .background(Theme.fill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }.buttonStyle(.plain)
                 }
             }
@@ -224,12 +223,13 @@ struct ControlSheet: View {
                 ForEach(bulbs) { b in
                     Button { store.toggle(Target(kind: .bulb, id: b.id, title: b.name)) } label: {
                         HStack(spacing: 6) {
-                            Circle().fill(b.state.isOn ? Color(rgb: LightColor.of(b.state)) : .white.opacity(0.3)).frame(width: 9, height: 9)
+                            Circle().fill(b.state.isOn ? Color(rgb: LightColor.of(b.state)) : Theme.text3).frame(width: 9, height: 9)
                             Text(b.name).font(.subheadline.weight(.medium))
                         }
                         .padding(.horizontal, 12).frame(height: 32)
-                        .foregroundStyle(b.state.isOn ? .black : .white)
-                        .background(b.state.isOn ? Color.white.opacity(0.9) : Color.white.opacity(0.1), in: Capsule())
+                        .foregroundStyle(b.state.isOn ? Color.black : Color.primary)
+                        .background(b.state.isOn ? Theme.tileOn : Theme.fill, in: Capsule())
+                        .shadow(color: .black.opacity(b.state.isOn ? 0.08 : 0), radius: 6, y: 2)
                     }.buttonStyle(.plain)
                 }
             }

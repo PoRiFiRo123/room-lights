@@ -16,6 +16,23 @@ struct PlanView: View {
     @State private var drag: DragKind?
     @State private var pinchBase: (s: CGFloat, tx: CGFloat, ty: CGFloat)?
     @State private var fittedFor: Int = -1
+    @Environment(\.colorScheme) private var scheme
+
+    /// Plan colours for light and dark (web: --plan-* and --k-* in app.css).
+    private struct Palette {
+        var bg, grid, grid2, wall, rail, text, dim, arc: Color
+        var fills: [String: Color]
+    }
+    private var pal: Palette {
+        func h(_ x: String) -> Color { Color(hex: x) }
+        return scheme == .dark
+            ? Palette(bg: h("#0A0B0E"), grid: .white.opacity(0.035), grid2: .white.opacity(0.08), wall: h("#ECE8DF"), rail: h("#9AA3AD"),
+                      text: .white, dim: .white.opacity(0.55), arc: .white.opacity(0.4),
+                      fills: ["room": h("#3A2F26"), "hall": h("#2F2C29"), "kitchen": h("#263236"), "bath": h("#223443"), "stairs": h("#33291F"), "balcony": h("#2A2E33")])
+            : Palette(bg: h("#FBFBFD"), grid: .black.opacity(0.04), grid2: .black.opacity(0.09), wall: h("#3A3A3C"), rail: h("#8E8E93"),
+                      text: h("#1C1C1E"), dim: Color(red: 60 / 255, green: 60 / 255, blue: 67 / 255).opacity(0.6), arc: .black.opacity(0.3),
+                      fills: ["room": h("#F1E7DB"), "hall": h("#ECEBE8"), "kitchen": h("#E1EDF0"), "bath": h("#DDE9F5"), "stairs": h("#EEE2D3"), "balcony": h("#E6E9ED")])
+    }
 
     enum DragKind {
         case pan(tx0: CGFloat, ty0: CGFloat, moved: Bool)
@@ -31,7 +48,7 @@ struct PlanView: View {
     var body: some View {
         GeometryReader { geo in
             Canvas { ctx, sz in draw(&ctx, sz) }
-                .background(Color(red: 0.027, green: 0.035, blue: 0.047))
+                .background(pal.bg)
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged(dragChanged).onEnded(dragEnded))
                 .simultaneousGesture(MagnifyGesture().onChanged { v in
@@ -93,20 +110,20 @@ struct PlanView: View {
         var x = (gx0 / step).rounded(.down) * step
         while x <= gx1 {
             let major = abs(x.truncatingRemainder(dividingBy: 1)) < 1e-6
-            ctx.stroke(Path { $0.move(to: CGPoint(x: X(x), y: 0)); $0.addLine(to: CGPoint(x: X(x), y: sz.height)) }, with: .color(.white.opacity(major ? 0.08 : 0.035)))
+            ctx.stroke(Path { $0.move(to: CGPoint(x: X(x), y: 0)); $0.addLine(to: CGPoint(x: X(x), y: sz.height)) }, with: .color(major ? pal.grid2 : pal.grid))
             x += step
         }
         var y = (gy0 / step).rounded(.down) * step
         while y <= gy1 {
             let major = abs(y.truncatingRemainder(dividingBy: 1)) < 1e-6
-            ctx.stroke(Path { $0.move(to: CGPoint(x: 0, y: Y(y))); $0.addLine(to: CGPoint(x: sz.width, y: Y(y))) }, with: .color(.white.opacity(major ? 0.08 : 0.035)))
+            ctx.stroke(Path { $0.move(to: CGPoint(x: 0, y: Y(y))); $0.addLine(to: CGPoint(x: sz.width, y: Y(y))) }, with: .color(major ? pal.grid2 : pal.grid))
             y += step
         }
         // the floor below, faintly
         let floors = store.sortedFloors
         if let i = floors.firstIndex(where: { $0.id == f.id }), i > 0 {
             for sp in floors[i - 1].spaces {
-                ctx.stroke(Path(rect(sp)), with: .color(.white.opacity(0.12)), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                ctx.stroke(Path(rect(sp)), with: .color(pal.dim.opacity(0.4)), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
         }
         for sp in f.spaces { drawSpace(&ctx, f, sp) }
@@ -132,7 +149,7 @@ struct PlanView: View {
 
     private func drawSpace(_ ctx: inout GraphicsContext, _ f: Floor, _ sp: Space) {
         let r = rect(sp)
-        ctx.fill(Path(roundedRect: r, cornerRadius: 2), with: .color(Self.fills[sp.kind] ?? Self.fills["room"]!))
+        ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(pal.fills[sp.kind] ?? pal.fills["room"]!))
         if sp.kind == "stairs" {
             let n = 10, horiz = sp.dir == "e" || sp.dir == "w"
             for i in 1..<n {
@@ -140,14 +157,14 @@ struct PlanView: View {
                 ctx.stroke(Path { p in
                     if horiz { p.move(to: CGPoint(x: r.minX + r.width * t, y: r.minY)); p.addLine(to: CGPoint(x: r.minX + r.width * t, y: r.maxY)) }
                     else { p.move(to: CGPoint(x: r.minX, y: r.minY + r.height * t)); p.addLine(to: CGPoint(x: r.maxX, y: r.minY + r.height * t)) }
-                }, with: .color(.white.opacity(0.22)))
+                }, with: .color(pal.dim.opacity(0.45)))
             }
             let v: (CGFloat, CGFloat) = ["n": (0, -1), "s": (0, 1), "e": (1, 0), "w": (-1, 0)][sp.dir ?? "n"] ?? (0, -1)
             let L = min(r.width, r.height) * 0.32 + (horiz ? r.width : r.height) * 0.18
             let c = CGPoint(x: r.midX, y: r.midY)
             ctx.stroke(Path { $0.move(to: CGPoint(x: c.x - v.0 * L, y: c.y - v.1 * L)); $0.addLine(to: CGPoint(x: c.x + v.0 * L, y: c.y + v.1 * L)) }, with: .color(Theme.on), lineWidth: 2.5)
             ctx.fill(Path(ellipseIn: CGRect(x: c.x + v.0 * L - 4, y: c.y + v.1 * L - 4, width: 8, height: 8)), with: .color(Theme.on))
-            ctx.stroke(Path(r), with: .color(.white.opacity(0.35)))
+            ctx.stroke(Path(r), with: .color(pal.dim))
         } else {
             let rail = sp.kind == "balcony"
             let thick = max(2.5, CGFloat(Geometry.T) * scale)
@@ -162,7 +179,7 @@ struct PlanView: View {
                     }
                     ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: w, lineCap: .square, dash: dash))
                 }
-                let wallColor = rail ? Color(red: 0.6, green: 0.64, blue: 0.68) : Color(red: 0.91, green: 0.9, blue: 0.86)
+                let wallColor = rail ? pal.rail : pal.wall
                 for cut in Geometry.cuts(f, sp, wall) {
                     seg(pos, cut.a, wallColor, rail ? 2 : thick, dash: rail ? [3, 3] : [])
                     if cut.kind == "window" { seg(cut.a, cut.b, Color(red: 0.49, green: 0.77, blue: 1), max(2, thick * 0.45)) }
@@ -174,7 +191,7 @@ struct PlanView: View {
                         let start: Angle = line.axisX ? .degrees(0) : .degrees(90)
                         let end: Angle = line.axisX ? .degrees(dir > 0 ? 90 : -90) : .degrees(dir > 0 ? 0 : 180)
                         ctx.stroke(Path { p in p.move(to: hinge); p.addArc(center: hinge, radius: rr, startAngle: start, endAngle: end, clockwise: !(line.axisX == (dir > 0))) ; p.closeSubpath() },
-                                   with: .color(.white.opacity(0.4)), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                                   with: .color(pal.arc), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
                     }
                     pos = max(pos, cut.b)
                 }
@@ -184,9 +201,9 @@ struct PlanView: View {
         if sp.id == selected { ctx.stroke(Path(roundedRect: r, cornerRadius: 2), with: .color(Theme.on), lineWidth: 2.5) }
         let fs = max(10, min(16, scale * 0.28)), pad = max(CGFloat(Geometry.T) * scale, 3) + 6
         if r.width > 50 && r.height > 28 {
-            ctx.draw(Text(sp.name).font(.system(size: fs, weight: .bold)).foregroundColor(.white), at: CGPoint(x: r.minX + pad, y: r.minY + pad), anchor: .topLeading)
+            ctx.draw(Text(sp.name).font(.system(size: fs, weight: .bold)).foregroundColor(pal.text), at: CGPoint(x: r.minX + pad, y: r.minY + pad), anchor: .topLeading)
             if r.height > 48 {
-                ctx.draw(Text(String(format: "%.1f × %.1f m", sp.w, sp.d)).font(.system(size: fs * 0.78)).foregroundColor(.white.opacity(0.55)),
+                ctx.draw(Text(String(format: "%.1f × %.1f m", sp.w, sp.d)).font(.system(size: fs * 0.78)).foregroundColor(pal.dim),
                          at: CGPoint(x: r.minX + pad, y: r.minY + pad + fs * 1.25), anchor: .topLeading)
             }
         }
@@ -204,7 +221,7 @@ struct PlanView: View {
         for (_, p) in t.plus {
             ctx.fill(Path(ellipseIn: CGRect(x: p.x - 15, y: p.y - 15, width: 30, height: 30)), with: .color(Theme.on.opacity(0.95)))
             ctx.stroke(Path { $0.move(to: CGPoint(x: p.x - 6, y: p.y)); $0.addLine(to: CGPoint(x: p.x + 6, y: p.y)); $0.move(to: CGPoint(x: p.x, y: p.y - 6)); $0.addLine(to: CGPoint(x: p.x, y: p.y + 6)) },
-                       with: .color(.black), lineWidth: 2.4)
+                       with: .color(Accent.onAccent), lineWidth: 2.4)
         }
         for (_, p) in t.handles {
             let r = CGRect(x: p.x - 8, y: p.y - 8, width: 16, height: 16)

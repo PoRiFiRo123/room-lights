@@ -37,6 +37,7 @@ struct HouseSceneView: UIViewRepresentable {
     func updateUIView(_ v: SCNView, context: Context) {
         let c = context.coordinator
         c.onPick = onPick
+        c.setTheme(dark: context.environment.colorScheme == .dark)
         let key = HouseKey(house: house, floor: floorFilter, selected: selected, labels: showLabels)
         if key != c.lastKey { c.rebuild(house, floor: floorFilter, selected: selected, labels: showLabels); c.lastKey = key }
         c.updateBulbs(bulbs)
@@ -60,6 +61,22 @@ struct HouseSceneView: UIViewRepresentable {
         var bulbNodes: [(node: SCNNode, bulb: String?, space: String)] = []
         var fitted = false
         var fitToken = 0
+        let amb = SCNNode(), sun = SCNNode(), ground = SCNNode()
+        var dark: Bool?
+        var labelColor = UIColor.white
+
+        /// Light: a pale studio floor and brighter daylight. Dark: night, so the bulbs carry the room.
+        func setTheme(dark: Bool) {
+            guard dark != self.dark else { return }
+            self.dark = dark
+            amb.light?.intensity = dark ? 260 : 650
+            sun.light?.intensity = dark ? 520 : 950
+            ground.geometry?.firstMaterial?.diffuse.contents = dark ? UIColor(red: 0.043, green: 0.05, blue: 0.063, alpha: 1) : UIColor(red: 0.91, green: 0.92, blue: 0.94, alpha: 1)
+            scene.fogColor = dark ? UIColor.black : UIColor(red: 0.95, green: 0.95, blue: 0.97, alpha: 1)
+            (cameraNode.camera)?.exposureOffset = dark ? -0.4 : -0.1
+            labelColor = dark ? .white : UIColor(white: 0.12, alpha: 1)
+            lastKey = nil   // rebuild labels in the new colour
+        }
         var lastSize: CGSize = .zero
 
         override init() {
@@ -71,12 +88,12 @@ struct HouseSceneView: UIViewRepresentable {
             scene.rootNode.addChildNode(cameraNode)
             scene.rootNode.addChildNode(root)
             scene.fogStartDistance = 30; scene.fogEndDistance = 70; scene.fogColor = UIColor(red: 0.02, green: 0.024, blue: 0.031, alpha: 1)
-            let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 260
+            amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 260
             amb.light!.color = UIColor(red: 0.78, green: 0.84, blue: 1, alpha: 1); scene.rootNode.addChildNode(amb)
-            let sun = SCNNode(); sun.light = SCNLight(); sun.light!.type = .directional; sun.light!.intensity = 520
+            sun.light = SCNLight(); sun.light!.type = .directional; sun.light!.intensity = 520
             sun.light!.color = UIColor(red: 1, green: 0.94, blue: 0.86, alpha: 1)
             sun.eulerAngles = SCNVector3(-Float.pi / 3, -Float.pi / 5, 0); scene.rootNode.addChildNode(sun)
-            let ground = SCNNode(geometry: SCNCylinder(radius: 60, height: 0.02))
+            ground.geometry = SCNCylinder(radius: 60, height: 0.02)
             ground.geometry!.firstMaterial = Self.mat(UIColor(red: 0.043, green: 0.05, blue: 0.063, alpha: 1))
             ground.position = SCNVector3(0, -0.13, 0); scene.rootNode.addChildNode(ground)
         }
@@ -147,7 +164,7 @@ struct HouseSceneView: UIViewRepresentable {
             if labels {
                 for l in m.labels where visible.contains(l.f) {
                     let t = SCNText(string: l.text, extrusionDepth: 0); t.font = .systemFont(ofSize: 1, weight: .semibold); t.flatness = 0.05
-                    t.firstMaterial = Self.mat(.white, emission: UIColor(white: 0.45, alpha: 1))
+                    t.firstMaterial = Self.mat(labelColor, emission: labelColor.withAlphaComponent(0.45))
                     let n = SCNNode(geometry: t)
                     let (mn, mx) = t.boundingBox
                     n.pivot = SCNMatrix4MakeTranslation((mx.x - mn.x) / 2 + mn.x, 0, 0)

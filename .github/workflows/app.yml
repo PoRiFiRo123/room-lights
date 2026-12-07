@@ -197,11 +197,15 @@ jobs:
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --batteryState charged
           xcrun simctl install "$UDID" "$APP"
           mkdir -p ../shots-ios
-          for tab in home lights groups build settings; do
-            xcrun simctl terminate "$UDID" tech.nishitrk.lights 2>/dev/null || true
-            xcrun simctl launch "$UDID" tech.nishitrk.lights -LightsDemo YES -LightsTab $tab >/dev/null
-            sleep 9
-            xcrun simctl io "$UDID" screenshot "../shots-ios/$tab.png"
+          for look in light dark; do
+            xcrun simctl ui "$UDID" appearance $look
+            suffix=$([ $look = dark ] && echo "-dark" || echo "")
+            for tab in home lights groups build settings; do
+              xcrun simctl terminate "$UDID" tech.nishitrk.lights 2>/dev/null || true
+              xcrun simctl launch "$UDID" tech.nishitrk.lights -LightsDemo YES -LightsTab $tab >/dev/null
+              sleep 8
+              xcrun simctl io "$UDID" screenshot "../shots-ios/$tab$suffix.png"
+            done
           done
           tail -5 /tmp/bridge.log
       - name: Publish screenshots to the ci-screenshots branch

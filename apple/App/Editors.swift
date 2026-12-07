@@ -75,8 +75,8 @@ struct GroupEditor: View {
                                 Button { icon = i } label: {
                                     Image(systemName: GroupIcons.symbol(i)).font(.title3)
                                         .frame(width: 44, height: 44)
-                                        .foregroundStyle(icon == i ? .black : .white)
-                                        .background(icon == i ? Theme.on : Color.white.opacity(0.08), in: Circle())
+                                        .foregroundStyle(icon == i ? Accent.onAccent : Color.primary)
+                                        .background(icon == i ? Theme.on : Theme.fill, in: Circle())
                                 }.buttonStyle(.plain).accessibilityLabel(i)
                             }
                         }.padding(.vertical, 4)
@@ -90,7 +90,7 @@ struct GroupEditor: View {
                             HStack {
                                 Image(systemName: chosen.contains(b.id) ? "checkmark.circle.fill" : "circle")
                                     .foregroundStyle(chosen.contains(b.id) ? Color.blue : Theme.text3).font(.title3)
-                                VStack(alignment: .leading) { Text(b.name).foregroundStyle(.white); Text(b.room).font(.footnote).foregroundStyle(Theme.text2) }
+                                VStack(alignment: .leading) { Text(b.name).foregroundStyle(.primary); Text(b.room).font(.footnote).foregroundStyle(Theme.text2) }
                             }
                         }
                     }
@@ -156,14 +156,14 @@ struct AddBulbFlow: View {
                                     Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(Theme.text2)
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(spacing: 6) {
-                                            Text(d.name.isEmpty ? "Unnamed device" : d.name).foregroundStyle(.white)
+                                            Text(d.name.isEmpty ? "Unnamed device" : d.name).foregroundStyle(.primary)
                                             if d.likely { Text(d.demo == true ? "DEMO" : "BULB").font(.caption2.bold()).padding(.horizontal, 6).padding(.vertical, 2)
                                                 .background(Theme.on.opacity(0.18), in: Capsule()).foregroundStyle(Theme.on) }
                                         }
                                         Text(d.address).font(.caption.monospaced()).foregroundStyle(Theme.text2)
                                     }
                                     Spacer()
-                                    Image(systemName: "cellularbars", variableValue: signal(d.rssi)).foregroundStyle(.white)
+                                    Image(systemName: "cellularbars", variableValue: signal(d.rssi)).foregroundStyle(.primary)
                                 }
                             }
                         }

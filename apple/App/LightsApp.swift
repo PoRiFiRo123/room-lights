@@ -7,8 +7,6 @@ struct LightsApp: App {
         WindowGroup {
             RootView()
                 .environment(store)
-                .preferredColorScheme(.dark)
-                .tint(Theme.on)
                 .task { store.start() }
         }
     }
@@ -24,6 +22,9 @@ struct RootView: View {
         return AppTab(rawValue: UserDefaults.standard.string(forKey: "lights.tab") ?? "") ?? .home
     }()
     @State private var control: Target?
+    @AppStorage("lights.theme") private var theme = "system"
+    @AppStorage("lights.accent") private var accent = "yellow"
+    @AppStorage("lights.accentCustom") private var accentCustom = "#FF9F0A"
 
     var body: some View {
         ZStack {
@@ -36,7 +37,11 @@ struct RootView: View {
                 Tab("Settings", systemImage: "gearshape.fill", value: AppTab.settings) { SettingsView() }
             }
             .onChange(of: tab) { _, t in UserDefaults.standard.set(t.rawValue, forKey: "lights.tab") }
+            // a new accent redraws every screen (the tab you're on stays)
+            .id(accent + accentCustom)
         }
+        .tint(Theme.on)
+        .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
         .sheet(item: $control) { ControlSheet(target: $0) }
         .fullScreenCover(isPresented: Binding(get: { store.needsSetup }, set: { store.needsSetup = $0 })) { ConnectView() }
         .overlay(alignment: .top) {
@@ -98,8 +103,8 @@ struct HomeView: View {
                                 Button(name) { withAnimation { floorFilter = id } }
                                     .font(.subheadline.weight(.semibold))
                                     .padding(.horizontal, 12).frame(height: 36)
-                                    .foregroundStyle(floorFilter == id ? .white : Theme.text2)
-                                    .background(floorFilter == id ? Color.white.opacity(0.18) : .clear, in: Capsule())
+                                    .foregroundStyle(floorFilter == id ? Color.primary : Theme.text2)
+                                    .background(floorFilter == id ? Theme.fill : .clear, in: Capsule())
                                     .buttonStyle(.plain)
                             }
                         }.padding(4).glassCapsule()
@@ -131,18 +136,18 @@ struct HomeView: View {
     @ViewBuilder private var strip: some View {
         let all = Target(kind: .all, id: nil, title: "Everything", icon: "power")
         let allOn = Summary(store.bulbs).on
-        LightTile(title: allOn ? "Turn all off" : "Turn all on", symbol: "power", bulbs: store.bulbs, status: "\(store.bulbs.count) lights",
+        LightTile(title: allOn ? "Turn all off" : "Turn all on", symbol: "power", bulbs: store.bulbs, status: "\(store.bulbs.count) lights", floating: true,
                   onToggle: { store.toggle(all) }, onOpen: { store.toggle(all) }).frame(width: 168)
         ForEach(store.groups) { g in
             let t = Target(kind: .group, id: g.id, title: g.name, icon: GroupIcons.symbol(g.icon))
-            LightTile(title: g.name, symbol: GroupIcons.symbol(g.icon), bulbs: store.bulbs(for: t), onToggle: { store.toggle(t) }, onOpen: { control = t }).frame(width: 168)
+            LightTile(title: g.name, symbol: GroupIcons.symbol(g.icon), bulbs: store.bulbs(for: t), floating: true, onToggle: { store.toggle(t) }, onOpen: { control = t }).frame(width: 168)
         }
         ForEach(store.sortedFloors.filter { floorFilter.isEmpty || $0.id == floorFilter }) { f in
             ForEach(f.spaces) { s in
                 let t = Target(kind: .space, id: s.id, title: s.name, icon: Kinds.symbol(s.kind), meta: f.name)
                 let bs = store.bulbs(for: t)
                 if !bs.isEmpty {
-                    LightTile(title: s.name, symbol: Kinds.symbol(s.kind), bulbs: bs, onToggle: { store.toggle(t) }, onOpen: { control = t }).frame(width: 168)
+                    LightTile(title: s.name, symbol: Kinds.symbol(s.kind), bulbs: bs, floating: true, onToggle: { store.toggle(t) }, onOpen: { control = t }).frame(width: 168)
                 }
             }
         }
@@ -248,23 +253,23 @@ struct GroupsView: View {
                 Button { store.toggle(t) } label: { GlowIcon(symbol: GroupIcons.symbol(g.icon), on: s.on, color: cols.first ?? Theme.on) }.buttonStyle(.plain)
                 Spacer()
                 HStack(spacing: 4) {
-                    ForEach(bs.prefix(6)) { b in Circle().fill(b.state.isOn ? Color(rgb: LightColor.of(b.state)) : .white.opacity(0.2)).frame(width: 10, height: 10) }
+                    ForEach(bs.prefix(6)) { b in Circle().fill(b.state.isOn ? Color(rgb: LightColor.of(b.state)) : Theme.fill).frame(width: 10, height: 10) }
                 }
             }
             Spacer(minLength: 34)
             Text(g.name).font(.headline)
             Text("\(bs.count) bulbs · \(s.on ? (s.lead.effect == "music" ? "Music" : "\(s.percent)%") : "Off")").font(.subheadline).foregroundStyle(Theme.text2)
         }
-        .padding(16)
-        .frame(minHeight: 150)
+        .padding(18)
+        .frame(maxWidth: .infinity, minHeight: 160, alignment: .leading)
         .background {
             ZStack {
+                Theme.surface
                 if let c = cols.first { RadialGradient(colors: [c.opacity(0.55), .clear], center: .topLeading, startRadius: 0, endRadius: 180) }
                 if cols.count > 1 { RadialGradient(colors: [cols[1].opacity(0.5), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 180) }
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .glass(26)
         .contentShape(RoundedRectangle(cornerRadius: 26))
         .onTapGesture { control = t }
     }

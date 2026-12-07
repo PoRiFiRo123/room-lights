@@ -30,7 +30,6 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIUserInterfaceStyle: Dark
         # the Pi is on home Wi-Fi (http://192.168.x.x:8090) unless it's behind the Cloudflare tunnel
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true

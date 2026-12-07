@@ -6,6 +6,9 @@ struct SettingsView: View {
     @State private var adding = false
     @State private var editing: Bulb?
     @State private var connect = false
+    @AppStorage("lights.theme") private var theme = "system"
+    @AppStorage("lights.accent") private var accent = "yellow"
+    @AppStorage("lights.accentCustom") private var accentCustom = "#FF9F0A"
 
     var body: some View {
         NavigationStack {
@@ -13,13 +16,38 @@ struct SettingsView: View {
                 if store.status?.demo == true {
                     Section { Text("Demo mode: pretend bulbs and an example house. Nothing here touches real lights.").font(.footnote).foregroundStyle(Theme.text2) }
                 }
+                Section("Appearance") {
+                    Picker(selection: $theme) {
+                        Text("System").tag("system"); Text("Light").tag("light"); Text("Dark").tag("dark")
+                    } label: { SettingsLabel(title: "Theme", symbol: "circle.lefthalf.filled", color: Color(hex: "#5856D6")) }
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            SettingsLabel(title: "Accent", symbol: "paintpalette.fill", color: Color(hex: "#FF2D55"))
+                            Spacer()
+                            Text(Accent.name).foregroundStyle(Theme.text2)
+                        }
+                        HStack(spacing: 10) {
+                            ForEach(Accent.presets, id: \.key) { p in
+                                Button { accent = p.key } label: {
+                                    Circle().fill(Color(hex: p.hex)).frame(width: 30, height: 30)
+                                        .overlay(Circle().strokeBorder(Color.primary, lineWidth: accent == p.key ? 2 : 0).padding(-4))
+                                }.buttonStyle(.plain).accessibilityLabel(p.name)
+                            }
+                            ColorPicker("Custom", selection: Binding(get: { Color(hex: accentCustom) }, set: {
+                                accentCustom = Accent.hexString($0); accent = "custom"
+                            }), supportsOpacity: false).labelsHidden()
+                                .overlay(Circle().strokeBorder(Color.primary, lineWidth: accent == "custom" ? 2 : 0).padding(-4).allowsHitTesting(false))
+                        }
+                        .padding(.leading, 4)
+                    }.padding(.vertical, 4)
+                }
                 Section("Bulbs") {
                     ForEach(store.bulbs) { b in
                         Button { editing = b } label: {
                             HStack {
                                 Image(systemName: "lightbulb").foregroundStyle(Theme.text2)
                                 VStack(alignment: .leading) {
-                                    Text(b.name).foregroundStyle(.white)
+                                    Text(b.name).foregroundStyle(.primary)
                                     Text("\(b.room) · \(b.connected ? "connected" : "not reachable")\(b.driver == "mock" ? " · pretend" : "")")
                                         .font(.footnote).foregroundStyle(Theme.text2)
                                 }
@@ -28,11 +56,11 @@ struct SettingsView: View {
                             }
                         }
                     }
-                    Button { adding = true } label: { Label("Add bulb", systemImage: "plus") }
+                    Button { adding = true } label: { SettingsLabel(title: "Add bulb", symbol: "plus", color: Color(hex: "#34C759")) }
                 }
                 Section("Frame") {
                     Button { connect = true } label: { LabeledContent("Server", value: API.shared.host.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")) }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                     LabeledContent("Version", value: "\(store.status?.server ?? 0)")
                     if let who = store.status?.who { LabeledContent("Signed in", value: who) }
                     LabeledContent("New bulbs use", value: store.status?.defaultDriver == "template" ? "Real Bluetooth" : "Pretend bulbs")
@@ -159,6 +187,20 @@ struct AccessWebView: UIViewRepresentable {
                     self.parent.onCookie(c.value)
                 }
             }
+        }
+    }
+}
+
+/// A Settings row label with a small coloured squircle icon, like iOS Settings (and Paisa Pulse).
+struct SettingsLabel: View {
+    var title: String
+    var symbol: String
+    var color: Color
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 29, height: 29).background(color, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            Text(title).foregroundStyle(.primary)
         }
     }
 }
