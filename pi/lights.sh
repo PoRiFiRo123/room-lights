@@ -21,8 +21,15 @@ bad()  { echo "${R}✗ $*${N}"; }
 install_self() {
   local tmp; tmp=$(mktemp)
   curl -fsSL "$URL" -o "$tmp" || { bad "Couldn't download. Is Frame online?"; exit 1; }
-  sudo install -m 755 "$tmp" /usr/local/bin/lights && rm -f "$tmp"
-  ok "Installed. From now on just type:  ${B}lights app${N}  or  ${B}lights bulb${N}"
+  # no password prompt: works when the command is piped in (curl | bash, clip | bash)
+  if sudo -n true 2>/dev/null; then
+    sudo install -m 755 "$tmp" /usr/local/bin/lights
+  else
+    mkdir -p "$HOME/.local/bin" && install -m 755 "$tmp" "$HOME/.local/bin/lights"
+    grep -q 'local/bin' "$HOME/.bashrc" 2>/dev/null || echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
+  fi
+  rm -f "$tmp"
+  ok "Installed. From now on just type:  ${B}lights app${N}  or  ${B}lights bulb${N}  (in a new login if it says not found)"
 }
 
 cmd_app() {
@@ -41,7 +48,7 @@ PY
   echo "${Y}Before going on:${N}"
   echo "  1. Delete Paisa Pulse from the iPhone (hold the icon > Remove App > Delete App)."
   echo "  2. Keep the iPhone unlocked, on the home Wi-Fi."
-  read -rp "Press Enter when both are done... " _ </dev/tty
+  if [ -r /dev/tty ]; then read -rp "Press Enter when both are done... " _ </dev/tty 2>/dev/null || true; fi
   say "Installing Lights on the iPhone (takes a minute or two)"
   local before; before=$(wc -l < "$PS/auto.log" 2>/dev/null || echo 0)
   python3 "$PS/auto.py" --now
