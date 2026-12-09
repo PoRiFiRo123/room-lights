@@ -8,6 +8,7 @@
 #   lights bulb     find the bulb, look inside it, try the known protocols; ends with a summary to screenshot
 #   lights scan     list every Bluetooth device this Pi hears for 30 s (strongest first)
 #   lights sniff    watch broadcasts live for 90 s while you use MyCrompton (for bulbs that never show in a scan)
+#   lights send "<bytes>"   broadcast captured bytes (from lights sniff) to test them on the bulb
 #   lights start    run the Lights server on Frame now and on every boot (what the apps connect to, port 8090)
 #   lights update   get the newest version of this command
 set -uo pipefail
@@ -104,6 +105,14 @@ cmd_sniff() {
   echo "Send Claude the lines that appeared while you tapped (or the saved file)."
 }
 
+cmd_send() {
+  ensure_repo
+  sudo btmgmt power on >/dev/null 2>&1
+  sudo .venv/bin/python replay.py "$@" || exit 1
+  sleep 1
+  sudo .venv/bin/python replay.py --partial "$@"
+}
+
 cmd_start() {
   ensure_repo
   # no Home Assistant yet: run without MQTT so the log stays quiet (turn it back on once Mosquitto runs)
@@ -169,6 +178,7 @@ case "${1:-}" in
   start) cmd_start ;;
   scan) cmd_scan ;;
   sniff) cmd_sniff ;;
+  send) shift; cmd_send "$@" ;;
   update|"") install_self ;;
-  *) echo "Usage: lights app | lights bulb | lights scan | lights sniff | lights start | lights update" ;;
+  *) echo "Usage: lights app | lights bulb | lights scan | lights sniff | lights send "<bytes>" | lights start | lights update" ;;
 esac
