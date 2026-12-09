@@ -28,10 +28,11 @@ def last_command():
         if m:
             b = m.group(1).split()
             # the normal scan sometimes merges two messages into one list: only trust whole, single messages
-            if len(b) == 26:
+            # byte 8 is the message kind: 05 = a command, 01 = the app's regular hello (useless to replay)
+            if len(b) == 26 and b[7] == "05":
                 found = " ".join(b)
     if not found:
-        sys.exit(f"no app command in {reports[-1].name}")
+        sys.exit(f"no app command (…05 …) in {reports[-1].name}: tap something in MyCrompton while sniff.py runs")
     print(f"From {reports[-1].name}: {found}")
     return found
 
