@@ -6,6 +6,7 @@
 # Then:
 #   lights app      put the Lights iPhone app on the phone (replaces Paisa Pulse in pi-sideload)
 #   lights bulb     find the bulb, look inside it, try the known protocols; ends with a summary to screenshot
+#   lights start    run the Lights server on Frame now and on every boot (what the apps connect to, port 8090)
 #   lights update   get the newest version of this command
 set -uo pipefail
 
@@ -81,6 +82,24 @@ ensure_repo() {
   fi
 }
 
+cmd_start() {
+  ensure_repo
+  # no Home Assistant yet: run without MQTT so the log stays quiet (turn it back on once Mosquitto runs)
+  if ! command -v docker >/dev/null || ! docker ps 2>/dev/null | grep -q mosquitto; then
+    sed -i '0,/enabled: true/s//enabled: false/' config.yaml
+  fi
+  say "Starting the Lights server"
+  sed -e "s#__DIR__#$HOME_DIR#g" -e "s#__USER__#$USER#g" roomlights.service.in | sudo tee /etc/systemd/system/roomlights.service >/dev/null
+  sudo systemctl daemon-reload && sudo systemctl enable -q roomlights && sudo systemctl restart roomlights
+  sleep 4
+  if curl -fs -o /dev/null http://localhost:8090/; then
+    ok "Running. In the app use:  http://frame.local:8090  (or http://$(hostname -I | awk '{print $1}'):8090)"
+  else
+    bad "It didn't start. Screenshot this and send it to Claude:"
+    sudo journalctl -u roomlights -n 12 --no-pager
+  fi
+}
+
 cmd_bulb() {
   ensure_repo
   # the bulb takes one connection at a time
@@ -120,11 +139,13 @@ cmd_bulb() {
     echo "Known protocols: none turned it red"
   fi
   echo "Full report saved: $HOME_DIR/$report"
+  sudo systemctl start roomlights 2>/dev/null || true
 }
 
 case "${1:-}" in
   app) cmd_app ;;
   bulb) cmd_bulb ;;
+  start) cmd_start ;;
   update|"") install_self ;;
-  *) echo "Usage: lights app | lights bulb | lights update" ;;
+  *) echo "Usage: lights app | lights bulb | lights start | lights update" ;;
 esac

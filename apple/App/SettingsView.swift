@@ -111,7 +111,9 @@ struct ConnectView: View {
                     if host.hasPrefix("https://") {
                         Button("Sign in with Cloudflare Access") { save(); cloudflare = true }
                     }
+                    #if targetEnvironment(simulator)
                     Button("Try the demo (on this Mac's simulator)") { host = API.demoHost; Task { await check() } }.foregroundStyle(Theme.text2)
+                    #endif
                 }
                 if let result { Section { Text(result).foregroundStyle(result.hasPrefix("Connected") ? .green : .red) } }
             }
