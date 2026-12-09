@@ -55,6 +55,15 @@ CI (`.github/workflows/app.yml`) tests the server and web app, builds both nativ
 
 ---
 
+## Easiest: from your phone
+
+SSH into Frame and paste this once:
+```bash
+curl -fsSL https://raw.githubusercontent.com/PoRiFiRo123/room-lights/main/pi/lights.sh | bash
+```
+Then `lights app` puts the iPhone app on your phone (through pi-sideload), and `lights bulb` finds the bulb,
+looks inside it and tries the known protocols, ending with a summary to screenshot for Claude.
+
 ## Part A: before the bulb arrives (do it now)
 
 ```bash
