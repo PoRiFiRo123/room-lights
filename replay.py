@@ -3,13 +3,37 @@
 
   sudo .venv/bin/python replay.py "0b 7a 3e 00 05 00 ba 05 c0 f8 ..."        # 2 s, as a complete UUID list
   sudo .venv/bin/python replay.py "<bytes>" --partial --seconds 3
+  sudo .venv/bin/python replay.py last      # the newest app command in the newest sniff report
 
 Uses btmgmt (BlueZ), so it needs sudo. The bytes are the ones sniff.py prints after "bytes:".
 """
 import argparse
+import re
 import subprocess
 import sys
 import time
+
+
+HERE = __import__("pathlib").Path(__file__).resolve().parent
+
+
+def last_command():
+    """Newest MyCrompton message (starts 0b 7a 3e) in the newest reports/sniff-*.txt."""
+    reports = sorted((HERE / "reports").glob("sniff-*.txt"))
+    if not reports:
+        sys.exit("no sniff report yet: run sniff.py first")
+    found = None
+    for line in reports[-1].read_text().splitlines():
+        m = re.search(r"bytes: (0b 7a 3e(?: [0-9a-f]{2})*)", line)
+        if m:
+            b = m.group(1).split()
+            # the normal scan sometimes merges two messages into one list: only trust whole, single messages
+            if len(b) == 26:
+                found = " ".join(b)
+    if not found:
+        sys.exit(f"no app command in {reports[-1].name}")
+    print(f"From {reports[-1].name}: {found}")
+    return found
 
 
 def main():
@@ -19,6 +43,8 @@ def main():
     ap.add_argument("--seconds", type=float, default=2.0)
     ap.add_argument("--instance", type=int, default=1)  # the Pi supports only a few advertising slots
     a = ap.parse_args()
+    if a.bytes == "last":
+        a.bytes = last_command()
     data = bytes.fromhex(a.bytes.replace(" ", "").replace(":", ""))
     if len(data) % 2:
         sys.exit("need an even number of bytes (they're 16-bit UUIDs)")
