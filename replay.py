@@ -17,7 +17,7 @@ def main():
     ap.add_argument("bytes", help="hex bytes as printed by sniff.py (spaces allowed)")
     ap.add_argument("--partial", action="store_true", help="send as an incomplete UUID list (AD type 0x02)")
     ap.add_argument("--seconds", type=float, default=2.0)
-    ap.add_argument("--instance", type=int, default=7)
+    ap.add_argument("--instance", type=int, default=1)  # the Pi supports only a few advertising slots
     a = ap.parse_args()
     data = bytes.fromhex(a.bytes.replace(" ", "").replace(":", ""))
     if len(data) % 2:
