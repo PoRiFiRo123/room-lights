@@ -138,6 +138,12 @@ async def main():
         input(f"Saw {len(before)} devices. Now switch the bulb ON, wait 3 s, press Enter...")
         after = await discover(args.time)
         new = set(after) - set(before)
+        # phones, watches and laptops (Apple 0x004C, Microsoft 0x0006) rotate their addresses and pop in and out:
+        # never the bulb
+        noise = {a for a in new if set(after[a][1].manufacturer_data) & {0x004C, 0x0006}}
+        if noise:
+            print(f"(ignoring {len(noise)} phone/laptop signal(s) that came and went)")
+        new -= noise
         if not new:
             print("No new device appeared. Try again closer to the bulb, with the phone app closed.")
             return

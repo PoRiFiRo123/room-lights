@@ -109,13 +109,11 @@ cmd_bulb() {
   echo "Have the bulb's wall switch within reach."
   say "Step 1 of 3: finding the bulb"
   local log; log=$(mktemp)
-  .venv/bin/python scan.py --diff </dev/tty | tee "$log"
+  .venv/bin/python scan.py --diff -t 15 </dev/tty | tee "$log"
   local addr; addr=$(grep -A2 "most likely the bulb" "$log" | grep -oE '([0-9A-F]{2}:){5}[0-9A-F]{2}' | head -1)
   if [ -z "$addr" ]; then
-    addr=$(grep -oE '^([0-9A-F]{2}:){5}[0-9A-F]{2}' "$log" | head -1)
-  fi
-  if [ -z "$addr" ]; then
-    bad "No bulb found. Close MyCrompton, move closer, and run  lights bulb  again."
+    bad "No bulb found. Turn Bluetooth OFF on your phone (Settings > Bluetooth, not Control Centre),"
+    bad "make sure Frame is in the same room as the bulb, and run it again."
     bad "Still nothing? Remove the bulb in MyCrompton (or switch it off and on 5 times to reset it)."
     exit 1
   fi
