@@ -7,6 +7,7 @@
 #   lights app      put the Lights iPhone app on the phone (replaces Paisa Pulse in pi-sideload)
 #   lights bulb     find the bulb, look inside it, try the known protocols; ends with a summary to screenshot
 #   lights scan     list every Bluetooth device this Pi hears for 30 s (strongest first)
+#   lights sniff    watch broadcasts live for 90 s while you use MyCrompton (for bulbs that never show in a scan)
 #   lights start    run the Lights server on Frame now and on every boot (what the apps connect to, port 8090)
 #   lights update   get the newest version of this command
 set -uo pipefail
@@ -95,6 +96,14 @@ cmd_scan() {
   echo "Screenshot this list and send it to Claude."
 }
 
+cmd_sniff() {
+  ensure_repo
+  le_only
+  say "Have MyCrompton open on your phone (Bluetooth ON), near the bulb"
+  .venv/bin/python sniff.py -t 90
+  echo "Send Claude the lines that appeared while you tapped (or the saved file)."
+}
+
 cmd_start() {
   ensure_repo
   # no Home Assistant yet: run without MQTT so the log stays quiet (turn it back on once Mosquitto runs)
@@ -159,6 +168,7 @@ case "${1:-}" in
   bulb) cmd_bulb ;;
   start) cmd_start ;;
   scan) cmd_scan ;;
+  sniff) cmd_sniff ;;
   update|"") install_self ;;
-  *) echo "Usage: lights app | lights bulb | lights scan | lights start | lights update" ;;
+  *) echo "Usage: lights app | lights bulb | lights scan | lights sniff | lights start | lights update" ;;
 esac
