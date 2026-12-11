@@ -47,15 +47,55 @@ async def _open(broadcast=False):
     return transport, proto
 
 
-async def discover(seconds=2.5, target="255.255.255.255", port=PORT):
-    """Broadcast and collect bulbs: {MAC: {"ip", "module", "rssi"}}."""
-    transport, proto = await _open(broadcast=True)
+def local_ipv4():
+    """This machine's address on the home network (no packet is sent)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        return s.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        s.close()
+
+
+def sweep_targets():
+    """Every address on our /24: some routers drop broadcasts, but never plain one-to-one packets."""
+    ip = local_ipv4()
+    if not ip or ip.startswith("127."):
+        return []
+    base = ip.rsplit(".", 1)[0]
+    return [f"{base}.{i}" for i in range(1, 255) if f"{base}.{i}" != ip]
+
+
+async def discover(seconds=2.5, target="255.255.255.255", port=PORT, sweep=True):
+    """Find bulbs: {MAC: {"ip", "module", "rssi"}}. Broadcasts first; if nothing answers, asks every
+    address on the local network one by one (routers with client isolation or broadcast filtering)."""
+    found = await _ask(seconds, [target], port, broadcast=True)
+    if not found and sweep and target == "255.255.255.255":
+        targets = sweep_targets()
+        if targets:
+            log.info("no WiZ bulb answered the broadcast; asking %d addresses one by one", len(targets))
+            found = await _ask(seconds, targets, port)
+    for mac, info in found.items():
+        pilot = await request(info["ip"], "getPilot", port=port, timeout=0.6)
+        if pilot:
+            info["rssi"] = pilot.get("rssi", info["rssi"])
+    return found
+
+
+async def _ask(seconds, targets, port, broadcast=False):
+    transport, proto = await _open(broadcast=broadcast)
     found = {}
     msg = json.dumps({"method": "getSystemConfig", "params": {}}).encode()
     end = time.monotonic() + seconds
     try:
         for _ in range(3):  # UDP can drop a packet, so ask three times
-            transport.sendto(msg, (target, port))
+            for t in targets:
+                try:
+                    transport.sendto(msg, (t, port))
+                except OSError:
+                    pass
             step_end = min(end, time.monotonic() + seconds / 3)
             while (left := step_end - time.monotonic()) > 0:
                 try:
@@ -68,11 +108,6 @@ async def discover(seconds=2.5, target="255.255.255.255", port=PORT):
                                                    "rssi": res.get("rssi")}
     finally:
         transport.close()
-    # signal strength comes from getPilot
-    for mac, info in found.items():
-        pilot = await request(info["ip"], "getPilot", port=port, timeout=0.6)
-        if pilot:
-            info["rssi"] = pilot.get("rssi", info["rssi"])
     return found
 
 
