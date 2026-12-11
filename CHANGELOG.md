@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2.2 (Dec 2026)
+- WiZ firmware 1.34+/1.38+: signed setPilot (sigTs + HMAC-SHA256 with the home's udp_signing_key); `wiz_key.py` saves the key from the WiZ app's local-integration export.
+- WiZ discovery falls back to asking every address on the network when the router drops broadcasts.
 - Philips WiZ Wi-Fi bulbs: found on the home network in Add bulb, controlled locally (on/off, colour, brightness, whites, music sync, groups). No cloud, no keys. `roomlights/wiz.py`, driver `wiz`.
 - Add bulb lists Wi-Fi bulbs first and hides Bluetooth devices until a Bluetooth bulb profile is filled in.
 - Pi helpers: `pi/lights.sh` (app, start, bulb, scan, sniff, send), `sniff.py`, `replay.py`.

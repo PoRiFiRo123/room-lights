@@ -7,9 +7,18 @@ Every WiZ bulb answers small JSON messages on the home network:
 
 Bulbs are found by broadcasting getSystemConfig and keyed by their MAC address, so a bulb that
 gets a new IP address from the router is found again.
+
+Firmware 1.34+/1.38+ only accepts *signed* setPilot commands (an unsigned one gets -32602 "Invalid params"):
+params carry "sigTs" (unix seconds), and the message carries "env":"pro" and "hmac" = base64 HMAC-SHA256 of the
+compact params JSON, keyed with the hex-decoded udp_signing_key from the WiZ app's local-integration export
+(one key per home). Reads (getPilot, getSystemConfig) stay unsigned. See wiz_key.py.
 """
 import asyncio
+import base64
+import hashlib
+import hmac as hmac_mod
 import json
+from pathlib import Path
 import logging
 import socket
 import time
@@ -19,6 +28,39 @@ from .drivers import BaseDriver
 log = logging.getLogger("roomlights.wiz")
 PORT = 38899
 MIN_K, MAX_K = 2200, 6500  # what WiZ colour bulbs accept
+_signing_key = None  # bytes, set by load_key()
+KEY_FILE = "wiz.json"
+
+
+def set_signing_key(hex_key):
+    global _signing_key
+    _signing_key = bytes.fromhex(hex_key.strip()) if hex_key else None
+
+
+def load_key(data_dir):
+    """Read data/wiz.json (written by wiz_key.py). Returns True if a key was loaded."""
+    p = Path(data_dir) / KEY_FILE
+    try:
+        key = json.loads(p.read_text()).get("udp_signing_key")
+    except (OSError, ValueError):
+        return False
+    if key:
+        set_signing_key(key)
+        log.info("WiZ signing key loaded (signed commands for new firmware)")
+        return True
+    return False
+
+
+def encode(method, params, key=None, ts=None):
+    """The bytes to send. setPilot is signed when we have a key."""
+    params = dict(params or {})
+    key = _signing_key if key is None else key
+    if method == "setPilot" and key:
+        params["sigTs"] = int(ts if ts is not None else time.time())
+        p = json.dumps(params, separators=(",", ":"))
+        mac = base64.b64encode(hmac_mod.new(key, p.encode(), hashlib.sha256).digest()).decode()
+        return ('{"method":"setPilot","env":"pro","params":' + p + ',"hmac":"' + mac + '"}').encode()
+    return json.dumps({"method": method, "params": params}, separators=(",", ":")).encode()
 
 
 def norm_mac(mac):
@@ -114,16 +156,21 @@ async def _ask(seconds, targets, port, broadcast=False):
 async def request(ip, method, params=None, port=PORT, timeout=1.0, tries=3):
     """One request/reply. Returns the result dict, or None."""
     transport, proto = await _open()
-    msg = json.dumps({"method": method, "params": params or {}}).encode()
     try:
         for _ in range(tries):
-            transport.sendto(msg, (ip, port))
+            transport.sendto(encode(method, params), (ip, port))  # re-signed each try (fresh sigTs)
             try:
                 reply, _ip = await asyncio.wait_for(proto.replies.get(), timeout)
             except asyncio.TimeoutError:
                 continue
             if "error" in reply:
-                log.warning("WiZ %s refused %s %s: %s", ip, method, json.dumps(params or {}), reply["error"])
+                code = (reply["error"] or {}).get("code")
+                hint = ""
+                if method == "setPilot" and code == -32602 and not _signing_key:
+                    hint = " (new WiZ firmware needs the signing key: run wiz_key.py, see README)"
+                elif code == -32605:
+                    hint = " (wrong signing key: export it again from the WiZ app)"
+                log.warning("WiZ %s refused %s %s: %s%s", ip, method, json.dumps(params or {}), reply["error"], hint)
                 return None
             return reply.get("result") or {}
     finally:

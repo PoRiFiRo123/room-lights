@@ -9,6 +9,7 @@
 #   lights scan     list every Bluetooth device this Pi hears for 30 s (strongest first)
 #   lights sniff    watch broadcasts live for 90 s while you use MyCrompton (for bulbs that never show in a scan)
 #   lights send "<bytes>"   broadcast captured bytes (from lights sniff) to test them on the bulb
+#   lights wizkey "<link>"   save the WiZ signing key from the WiZ app's local-integration export
 #   lights start    run the Lights server on Frame now and on every boot (what the apps connect to, port 8090)
 #   lights update   get the newest version of this command
 set -uo pipefail
@@ -113,6 +114,12 @@ cmd_send() {
   sudo .venv/bin/python replay.py --partial "$@"
 }
 
+cmd_wizkey() {
+  ensure_repo
+  .venv/bin/python wiz_key.py "$@" || exit 1
+  sudo systemctl restart roomlights 2>/dev/null && ok "Lights server restarted with the key"
+}
+
 cmd_start() {
   ensure_repo
   # web app on; MQTT off unless Mosquitto (Home Assistant) runs; no pretend bulbs in Add bulb (real WiZ bulbs now)
@@ -193,6 +200,7 @@ case "${1:-}" in
   scan) cmd_scan ;;
   sniff) cmd_sniff ;;
   send) shift; cmd_send "$@" ;;
+  wizkey) shift; cmd_wizkey "$@" ;;
   update|"") install_self ;;
   *) echo "Usage: lights app | lights bulb | lights scan | lights sniff | lights send "<bytes>" | lights start | lights update" ;;
 esac

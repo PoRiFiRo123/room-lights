@@ -5,6 +5,9 @@ screens and behaviour on all three.
 
 **Bulbs that work:** **Philips WiZ** Wi-Fi bulbs (any "Connected by WiZ" bulb). Set each one up once in the WiZ app on
 the home Wi-Fi; after that Frame finds it in Add bulb and controls it locally, with no cloud and no keys.
+Newer WiZ firmware (1.34+/1.38+) only obeys *signed* commands: export your home from the WiZ app
+(Settings › Integrations › Local integration) and run `.venv/bin/python wiz_key.py "<link>"` on Frame (or
+`lights wizkey "<link>"`); the key goes to `data/wiz.json`. Without it the bulb shows up but can't be controlled.
 The Crompton Immensa (Bluetooth) is a Tuya Beacon Mesh bulb locked to MyCrompton, so it stays there; the
 Bluetooth tools below are kept for bulbs that can be mapped.
 

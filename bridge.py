@@ -270,6 +270,8 @@ class Bridge:
         if not self.store_path.exists() and legacy_path.exists():
             legacy_path.replace(self.store_path)
         self.house = house_mod.Store(self.data_dir)
+        from roomlights import wiz as wiz_mod
+        wiz_mod.load_key(self.data_dir)  # WiZ firmware that wants signed commands (wiz_key.py)
         self._analyzer = None
         self.loop = None
         self.client = None

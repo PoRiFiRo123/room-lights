@@ -1,12 +1,21 @@
 """WiZ driver against a fake bulb on localhost."""
 import asyncio
+import base64
+import hashlib
+import hmac
 import json
 
 from roomlights import wiz
 
 
+KEY = "00112233445566778899aabbccddeeff"
+
+
 class FakeBulb(asyncio.DatagramProtocol):
-    def __init__(self):
+    """Behaves like firmware 1.38: unsigned setPilot -> -32602, bad signature -> -32605."""
+
+    def __init__(self, key=None):
+        self.key = bytes.fromhex(key) if key else None
         self.got = []
         self.state = {"state": False, "dimming": 100, "rssi": -55}
 
@@ -22,7 +31,18 @@ class FakeBulb(asyncio.DatagramProtocol):
         elif m == "getPilot":
             res = dict(self.state)
         elif m == "setPilot":
-            self.state.update(msg["params"])
+            if self.key:
+                raw = data.decode()
+                if "hmac" not in msg or "sigTs" not in msg["params"]:
+                    self.t.sendto(json.dumps({"error": {"code": -32602, "message": "Invalid params"}}).encode(), addr)
+                    return
+                p = raw[raw.index('"params":') + 9: raw.index(',"hmac"')]
+                want = base64.b64encode(hmac.new(self.key, p.encode(), hashlib.sha256).digest()).decode()
+                if msg["hmac"] != want or msg.get("env") != "pro":
+                    self.t.sendto(json.dumps({"error": {"code": -32605, "message": "Security error"}}).encode(), addr)
+                    return
+            params = {k: v for k, v in msg["params"].items() if k != "sigTs"}
+            self.state.update(params)
             res = {"success": True}
         else:
             self.t.sendto(json.dumps({"error": {"code": -32601}}).encode(), addr)
@@ -66,3 +86,33 @@ async def _run():
 
 def test_wiz_driver():
     asyncio.run(_run())
+
+
+def test_encode_signed():
+    raw = wiz.encode("setPilot", {"state": True}, key=bytes.fromhex(KEY), ts=1797014486)
+    msg = json.loads(raw)
+    assert msg["env"] == "pro" and msg["params"] == {"state": True, "sigTs": 1797014486}
+    p = '{"state":true,"sigTs":1797014486}'
+    assert msg["hmac"] == base64.b64encode(hmac.new(bytes.fromhex(KEY), p.encode(), hashlib.sha256).digest()).decode()
+    assert json.loads(wiz.encode("getPilot", {}, key=bytes.fromhex(KEY))) == {"method": "getPilot", "params": {}}
+
+
+async def _signed():
+    loop = asyncio.get_running_loop()
+    transport, bulb = await loop.create_datagram_endpoint(lambda: FakeBulb(KEY), local_addr=("127.0.0.1", 0))
+    port = transport.get_extra_info("sockname")[1]
+    try:
+        wiz.set_signing_key(None)
+        assert await wiz.request("127.0.0.1", "setPilot", {"state": True}, port=port, tries=1) is None
+        wiz.set_signing_key("ffeeddccbbaa99887766554433221100")
+        assert await wiz.request("127.0.0.1", "setPilot", {"state": True}, port=port, tries=1) is None
+        wiz.set_signing_key(KEY)
+        assert await wiz.request("127.0.0.1", "setPilot", {"state": True, "dimming": 40}, port=port, tries=1)
+        assert bulb.state["state"] is True and bulb.state["dimming"] == 40
+    finally:
+        wiz.set_signing_key(None)
+        transport.close()
+
+
+def test_signed_firmware():
+    asyncio.run(_signed())
