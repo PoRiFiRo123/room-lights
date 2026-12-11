@@ -338,6 +338,7 @@ async def start_web(bridge, cfg, static_dir):
     await runner.setup()
     host = cfg.get("host", "0.0.0.0")
     port = int(cfg.get("port", 8090))
+    log.info("opening port %d", port)
     await web.TCPSite(runner, host, port).start()
     log.info("web app on http://%s:%d", host if host != "0.0.0.0" else "<frame-ip>", port)
     return runner

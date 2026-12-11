@@ -11,6 +11,7 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import signal
 import socket
 from pathlib import Path
@@ -427,8 +428,19 @@ class Bridge:
             self.bulbs[bid].command(dict(cmd))
         return ids
 
+    @staticmethod
+    def dump_tasks():
+        """kill -USR1 <pid>: log where every task is waiting (for 'it hangs' bugs)."""
+        for t in asyncio.all_tasks():
+            frames = t.get_stack()
+            where = " <- ".join(f"{Path(f.f_code.co_filename).name}:{f.f_lineno} {f.f_code.co_name}"
+                                for f in reversed(frames)) or "(not started)"
+            log.warning("task %s: %s", t.get_name(), where)
+
     async def run(self):
         self.loop = asyncio.get_running_loop()
+        self.loop.add_signal_handler(signal.SIGUSR1, self.dump_tasks)
+        log.info("starting (pid %d)", os.getpid())
         m = self.mqtt_cfg
         if self.mqtt_enabled:
             self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
@@ -454,6 +466,7 @@ class Bridge:
         web_cfg = self.cfg.get("web", {}) or {}
         if web_cfg.get("enabled", True):
             from roomlights.web import start_web
+            log.info("starting the web app on port %s", web_cfg.get("port", 8090))
             web_runner = await start_web(self, web_cfg, HERE / "web")
 
         stop = asyncio.Event()
