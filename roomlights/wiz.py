@@ -123,7 +123,7 @@ async def request(ip, method, params=None, port=PORT, timeout=1.0, tries=3):
             except asyncio.TimeoutError:
                 continue
             if "error" in reply:
-                log.debug("wiz %s %s error: %s", ip, method, reply["error"])
+                log.warning("WiZ %s refused %s %s: %s", ip, method, json.dumps(params or {}), reply["error"])
                 return None
             return reply.get("result") or {}
     finally:
@@ -187,7 +187,7 @@ class WizDriver(BaseDriver):
                             timeout=0.15 if self.quiet else 0.8, tries=1 if self.quiet else 3)
         if res is None and not self.quiet:
             self._ok = False  # the worker reconnects (and finds a new IP if the router changed it)
-            raise RuntimeError(f"no answer from {self.host}")
+            raise RuntimeError(f"no answer from {self.host} to {params}")
 
     async def power(self, on):
         self.on = on
