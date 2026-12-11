@@ -175,7 +175,7 @@ fun AddBulbFlow(store: Store, preselectSpace: String? = null, onDone: () -> Unit
   if (dev != null) { ConfirmBulb(store, dev, preselectSpace, onBack = { picked = null }, onDone = onDone); return }
 
   Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
-    SheetHeader("Add a bulb", "Switch it on and close the MyCrompton app")
+    SheetHeader("Add a bulb", "Switch it on. New WiZ bulb? Set it up in the WiZ app first.")
     val r = result
     if (scanning || r == null) {
       Column(Modifier.fillMaxWidth().padding(vertical = 34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -184,9 +184,9 @@ fun AddBulbFlow(store: Store, preselectSpace: String? = null, onDone: () -> Unit
       }
     } else {
       r.error?.let { Note(it) }
-      if (r.matching == false && !showAll && r.devices.isNotEmpty()) Note("The bulb's fingerprint isn't set yet, so every named Bluetooth device shows. The bulb is usually the closest (most bars).")
+      if (r.matching == false && !showAll && r.devices.isNotEmpty()) Note("Philips WiZ bulbs on your Wi-Fi show here. A new one? Set it up once in the WiZ app, then scan again.")
       ListGroup {
-        if (r.devices.isEmpty()) ListRow(divider = false) { Text("No bulbs in range", color = T.text2) }
+        if (r.devices.isEmpty()) ListRow(divider = false) { Text("No bulbs found", color = T.text2) }
         r.devices.forEachIndexed { i, d ->
           ListRow(divider = i > 0, onClick = { picked = d }) {
             Icon(Icons.Rounded.Bluetooth, null, tint = T.text2)

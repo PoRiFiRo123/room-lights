@@ -289,18 +289,18 @@ class Bridge:
         return self._analyzer
 
     # --- adding and removing bulbs (used by the web app) ------------------
-    def new_bulb_cfg(self, address, name, room, driver=None):
+    def new_bulb_cfg(self, address, name, room, driver=None, extra=None):
         cfg = {"id": store.make_id(name, address, self.bulbs), "name": name.strip() or "Bulb",
                "room": room.strip(), "address": address,
-               "driver": driver or self.defaults.get("driver", "mock")}
+               "driver": driver or self.defaults.get("driver", "mock"), **(extra or {})}
         if cfg["driver"] == "template":
             cfg["profile"] = self.defaults.get("profile", "profiles/crompton-immensa.yaml")
         return cfg
 
-    def add_bulb(self, address, name, room, driver=None):
+    def add_bulb(self, address, name, room, driver=None, extra=None):
         if any(b.cfg.get("address", "").upper() == address.upper() for b in self.bulbs.values()):
             raise ValueError("that bulb is already added")
-        bulb = Bulb(self, self.new_bulb_cfg(address, name, room, driver))
+        bulb = Bulb(self, self.new_bulb_cfg(address, name, room, driver, extra))
         self.bulbs[bulb.id] = bulb
         self.save()
         self._start(bulb)

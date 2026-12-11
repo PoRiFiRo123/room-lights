@@ -2,6 +2,7 @@
 
 mock      - a pretend bulb that draws its colour in the terminal (works today, no bulb)
 template  - a real Bluetooth LE bulb driven by a YAML profile (profiles/*.yaml)
+wiz       - a Philips WiZ Wi-Fi bulb, over the home network (roomlights/wiz.py)
 """
 import asyncio
 import logging
@@ -181,6 +182,9 @@ def make_driver(cfg, base_dir="."):
     kind = cfg.get("driver", "mock")
     if kind == "mock":
         return MockDriver(cfg)
+    if kind == "wiz":
+        from .wiz import WizDriver
+        return WizDriver(cfg)
     if kind == "template":
         path = Path(base_dir) / cfg.get("profile", "profiles/crompton-immensa.yaml")
         return TemplateDriver(cfg, Profile.load(path))

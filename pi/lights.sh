@@ -119,6 +119,8 @@ cmd_start() {
   if ! command -v docker >/dev/null || ! docker ps 2>/dev/null | grep -q mosquitto; then
     sed -i '0,/enabled: true/s//enabled: false/' config.yaml
   fi
+  # real bulbs now (Philips WiZ on the Wi-Fi): no pretend bulbs in Add bulb
+  sed -i 's/demo_scan: true/demo_scan: false/' config.yaml
   say "Starting the Lights server"
   sed -e "s#__DIR__#$HOME_DIR#g" -e "s#__USER__#$USER#g" roomlights.service.in | sudo tee /etc/systemd/system/roomlights.service >/dev/null
   sudo systemctl daemon-reload && sudo systemctl enable -q roomlights && sudo systemctl restart roomlights

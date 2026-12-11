@@ -146,10 +146,10 @@ struct AddBulbFlow: View {
                 } else if let r = result {
                     if let e = r.error { Section { Text(e).font(.footnote).foregroundStyle(Theme.text2) } }
                     if r.matching == false && !showAll && !r.devices.isEmpty {
-                        Section { Text("The bulb's fingerprint isn't set yet, so every named Bluetooth device shows. The bulb is usually the closest (most bars).").font(.footnote).foregroundStyle(Theme.text2) }
+                        Section { Text("Philips WiZ bulbs on your Wi-Fi show here. A new one? Set it up once in the WiZ app, then scan again.").font(.footnote).foregroundStyle(Theme.text2) }
                     }
                     Section {
-                        if r.devices.isEmpty { Text("No bulbs in range").foregroundStyle(Theme.text2) }
+                        if r.devices.isEmpty { Text("No bulbs found").foregroundStyle(Theme.text2) }
                         ForEach(r.devices) { d in
                             Button { picked = d } label: {
                                 HStack {

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from aiohttp import web
 
+from . import wiz as wiz_mod
 from .drivers import MockDriver, make_driver
 from .house import Conflict, Invalid
 from .profile import Profile
@@ -50,6 +51,7 @@ class WebApp:
         self.static = Path(static_dir)
         self.token = str(cfg.get("token") or "")
         self.scan_lock = asyncio.Lock()
+        self.wiz_seen = {}  # MAC -> {"ip", "module", "rssi"} from the last scan
         self.app = web.Application(middlewares=[self.errors, self.auth], client_max_size=2 * 1024 * 1024)
         r = self.app.router
         r.add_get("/", self.index)
@@ -200,6 +202,7 @@ class WebApp:
             if self.cfg.get("demo"):
                 await asyncio.sleep(1.2)
             else:
+                wiz_task = asyncio.create_task(self._scan_wiz())
                 try:
                     from bleak import BleakScanner
                     found = await BleakScanner.discover(timeout=float(self.cfg.get("scan_seconds", 6)),
@@ -211,8 +214,13 @@ class WebApp:
                         devices.append({"address": dev.address, "name": name, "rssi": adv.rssi,
                                         "likely": likely})
                 except Exception as e:  # noqa: BLE001
-                    error = f"Bluetooth isn't working on Frame right now ({e}). Check: sudo systemctl status bluetooth"
-                    log.warning(error)
+                    log.warning("Bluetooth scan failed: %s", e)
+                    error = (f"Bluetooth isn't working on Frame right now ({e}). "
+                             "Check: sudo systemctl status bluetooth")
+                wiz = await wiz_task
+                if wiz:
+                    error = None  # Wi-Fi bulbs don't need Bluetooth
+                devices = wiz + devices  # Wi-Fi bulbs first: they're the ones that work today
         if self.cfg.get("demo_scan"):
             for i in range(1, 4):
                 devices.append({"address": f"{DEMO_PREFIX}{i:02X}", "name": f"Immensa demo {i}",
@@ -220,14 +228,41 @@ class WebApp:
         devices = [d for d in devices if d["address"].upper() not in known]
         matching = bool(profile and profile.can_match)
         if not show_all:
-            devices = [d for d in devices if d["likely"] or (not matching and d["name"])]
+            # Bluetooth bulbs need a filled-in profile; until then only Wi-Fi (and demo) bulbs can be added
+            ble_usable = self.bridge.defaults.get("driver", "mock") != "mock"
+            devices = [d for d in devices if d.get("kind") == "wifi" or d.get("demo")
+                       or (ble_usable and (d["likely"] or (not matching and d["name"])))]
         devices.sort(key=lambda d: (not d["likely"], -(d["rssi"] or -999)))
         return _json({"devices": devices[:40], "error": error, "matching": matching})
+
+    async def _scan_wiz(self):
+        try:
+            found = await wiz_mod.discover(target=self.cfg.get("wiz_broadcast", "255.255.255.255"),
+                                           port=int(self.cfg.get("wiz_port", wiz_mod.PORT)))
+        except Exception as e:  # noqa: BLE001
+            log.warning("WiZ scan failed: %s", e)
+            return []
+        self.wiz_seen.update(found)
+        return [{"address": mac, "name": f"{wiz_mod.module_name(i['module'])} · {i['ip']}",
+                 "rssi": i.get("rssi"), "likely": True, "kind": "wifi"} for mac, i in found.items()]
 
     def _driver_for(self, address):
         if address.upper().startswith(DEMO_PREFIX) or self.cfg.get("demo"):
             return "mock"
+        if wiz_mod.norm_mac(address) in self.wiz_seen:
+            return "wiz"
         return self.bridge.defaults.get("driver", "mock")
+
+    def _wiz_extra(self, address):
+        info = self.wiz_seen.get(wiz_mod.norm_mac(address))
+        if not info:
+            return {}
+        out = {"host": info["ip"], "manufacturer": "Philips", "model": wiz_mod.module_name(info["module"])}
+        if self.cfg.get("wiz_port"):
+            out["port"] = int(self.cfg["wiz_port"])
+        if self.cfg.get("wiz_broadcast"):
+            out["broadcast"] = self.cfg["wiz_broadcast"]
+        return out
 
     async def identify_candidate(self, request):
         address = (await _body(request)).get("address", "")
@@ -235,11 +270,13 @@ class WebApp:
             return _err("address missing")
         kind = self._driver_for(address)
         cfg = {"id": "probe", "address": address, "driver": kind,
-               "profile": self.bridge.defaults.get("profile", "profiles/crompton-immensa.yaml")}
+               "profile": self.bridge.defaults.get("profile", "profiles/crompton-immensa.yaml"),
+               **self._wiz_extra(address)}
         try:
             drv = MockDriver(cfg) if kind == "mock" else make_driver(cfg, ROOT)
             if not await drv.connect():
-                return _err("Couldn't reach that bulb. Move closer and close the MyCrompton app.")
+                return _err("Couldn't reach that bulb. Is it powered and on the home Wi-Fi?" if kind == "wiz"
+                            else "Couldn't reach that bulb. Move closer and close the MyCrompton app.")
             for _ in range(3):
                 await drv.power(False)
                 await asyncio.sleep(0.4)
@@ -256,8 +293,10 @@ class WebApp:
         if not address:
             return _err("address missing")
         try:
-            bulb = self.bridge.add_bulb(address, body.get("name") or "Bulb", body.get("room") or "",
-                                        driver=self._driver_for(address))
+            kind = self._driver_for(address)
+            bulb = self.bridge.add_bulb(wiz_mod.norm_mac(address) if kind == "wiz" else address,
+                                        body.get("name") or "Bulb", body.get("room") or "",
+                                        driver=kind, extra=self._wiz_extra(address))
         except ValueError as e:
             return _err(str(e))
         space_id = body.get("space")

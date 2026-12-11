@@ -345,7 +345,7 @@ function groupEditor(g) {
 let scanning = false, showAll = false;
 async function addBulbFlow() {
   scanning = true;
-  openSheet(`<div class="sheet-head"><div class="grow"><h3>Add a bulb</h3><div class="meta">Switch it on and close the MyCrompton app</div></div></div>
+  openSheet(`<div class="sheet-head"><div class="grow"><h3>Add a bulb</h3><div class="meta">Switch it on. New WiZ bulb? Set it up in the WiZ app first.</div></div></div>
     <div style="padding:34px 0;text-align:center"><div class="spinner"></div><div style="color:var(--text-2);margin-top:14px">Looking for bulbs nearby…</div></div>`,
     { onClose: () => { scanning = false; } });
   let res;
@@ -353,10 +353,10 @@ async function addBulbFlow() {
   if (!scanning) return;
   const body = openSheet(`<div class="sheet-head"><div class="grow"><h3>Add a bulb</h3><div class="meta">${res.devices.length ? "Tap one. It blinks so you know it's the right one." : "Nothing found yet"}</div></div></div>
     ${res.error ? `<div class="note">${esc(res.error)}</div>` : ""}
-    ${!res.matching && !showAll && res.devices.length ? `<div class="note">The bulb's fingerprint isn't set yet, so every named Bluetooth device shows. The bulb is usually the closest (most bars).</div>` : ""}
+    ${!res.matching && !showAll && res.devices.length ? `<div class="note">Philips WiZ bulbs on your Wi-Fi show here. A new one? Set it up once in the WiZ app, then scan again.</div>` : ""}
     <div class="list">${res.devices.map(d => `<button class="row btn" data-a="${esc(d.address)}" data-n="${esc(d.name)}">${icon("bluetooth")}
       <div class="grow"><div class="t">${esc(d.name || "Unnamed device")} ${d.likely ? `<span class="tag">${d.demo ? "demo" : "bulb"}</span>` : ""}</div>
-      <div class="s" style="font-family:ui-monospace,monospace;font-size:12px">${esc(d.address)}</div></div>${sigBars(d.rssi)}</button>`).join("") || `<div class="row"><div class="grow s" style="color:var(--text-2)">No bulbs in range</div></div>`}</div>
+      <div class="s" style="font-family:ui-monospace,monospace;font-size:12px">${esc(d.address)}</div></div>${sigBars(d.rssi)}</button>`).join("") || `<div class="row"><div class="grow s" style="color:var(--text-2)">No bulbs found</div></div>`}</div>
     <div class="btn-row"><button class="bt" id="rescan">Scan again</button><button class="bt" id="toggleAll">${showAll ? "Likely only" : "Show all"}</button></div>`,
     { onClose: () => { scanning = false; } });
   $("#rescan", body).onclick = addBulbFlow;

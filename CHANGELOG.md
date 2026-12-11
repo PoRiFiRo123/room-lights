@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2 (Dec 2026)
+- Philips WiZ Wi-Fi bulbs: found on the home network in Add bulb, controlled locally (on/off, colour, brightness, whites, music sync, groups). No cloud, no keys. `roomlights/wiz.py`, driver `wiz`.
+- Add bulb lists Wi-Fi bulbs first and hides Bluetooth devices until a Bluetooth bulb profile is filled in.
+- Pi helpers: `pi/lights.sh` (app, start, bulb, scan, sniff, send), `sniff.py`, `replay.py`.
+- Crompton Immensa turned out to be a Tuya Beacon Mesh bulb locked to MyCrompton; it stays on MyCrompton.
+
 ## 2.1 (Dec 2026)
 - Look: light and dark follow the system, with a Settings override; pick an accent (8 presets or your own colour). Same on web, Android and iPhone.
 - Content sits on solid surfaces; Liquid Glass only on floating controls (tab bar, toolbars, tiles over the 3D house), after Paisa Pulse.

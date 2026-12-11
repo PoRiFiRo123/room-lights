@@ -10,6 +10,7 @@ mqtt:
   discovery_prefix: homeassistant
 
 # Bulbs are added from the web app (Add bulb) and saved in bulbs.yaml.
+# Philips WiZ Wi-Fi bulbs are found on the home network automatically (set each one up once in the WiZ app).
 
 defaults:                # what a newly added bulb uses
   driver: mock           # mock today; change to "template" once the profile is filled in
@@ -21,6 +22,7 @@ web:
   token: ""              # set a long random string if you ever expose it beyond home Wi-Fi
   demo_scan: true        # adds 3 pretend bulbs to the scan so you can try "Add bulb" today
   scan_seconds: 6
+  # wiz_broadcast: 192.168.1.255   # only if WiZ bulbs aren't found (use your network's broadcast address)
 
 music:
   device: demo           # demo = built-in test beat; null = default mic; or a name from: python -m sounddevice

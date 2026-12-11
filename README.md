@@ -1,7 +1,13 @@
 # Room Lights
 
-Controls Crompton Immensa Bluetooth bulbs from **Frame** (Pi 4) and replaces the MyCrompton app with our own,
-on **the web, Android and iPhone**, with the same screens and behaviour on all three:
+Controls smart bulbs from **Frame** (Pi 4) with our own app, on **the web, Android and iPhone**, with the same
+screens and behaviour on all three.
+
+**Bulbs that work:** **Philips WiZ** Wi-Fi bulbs (any "Connected by WiZ" bulb). Set each one up once in the WiZ app on
+the home Wi-Fi; after that Frame finds it in Add bulb and controls it locally, with no cloud and no keys.
+The Crompton Immensa (Bluetooth) is a Tuya Beacon Mesh bulb locked to MyCrompton, so it stays there; the
+Bluetooth tools below are kept for bulbs that can be mapped.
+
 
 - **Home:** your house in 3D. Lights that are on glow and light up their rooms. Tap a bulb or a room to change it.
 - **Lights:** every bulb, room by room, as Apple Home-style tiles.
@@ -15,7 +21,8 @@ on **the web, Android and iPhone**, with the same screens and behaviour on all t
 Every bulb also shows up in **Home Assistant** for scenes, schedules and voice.
 
 ```
-Bulbs  <-- Bluetooth -->  bridge.py on Frame  <-- MQTT -->  Home Assistant
+WiZ bulbs <-- Wi-Fi (UDP) --> bridge.py on Frame <-- MQTT --> Home Assistant
+(BT bulbs <-- Bluetooth ---/)
                             |      ^
           web app + API (:8090)    mic / loopback audio (music mode)
                             |
