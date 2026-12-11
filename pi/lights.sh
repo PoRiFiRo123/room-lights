@@ -115,12 +115,18 @@ cmd_send() {
 
 cmd_start() {
   ensure_repo
-  # no Home Assistant yet: run without MQTT so the log stays quiet (turn it back on once Mosquitto runs)
-  if ! command -v docker >/dev/null || ! docker ps 2>/dev/null | grep -q mosquitto; then
-    sed -i '0,/enabled: true/s//enabled: false/' config.yaml
-  fi
-  # real bulbs now (Philips WiZ on the Wi-Fi): no pretend bulbs in Add bulb
-  sed -i 's/demo_scan: true/demo_scan: false/' config.yaml
+  # web app on; MQTT off unless Mosquitto (Home Assistant) runs; no pretend bulbs in Add bulb (real WiZ bulbs now)
+  local mqtt=false
+  if command -v docker >/dev/null && docker ps 2>/dev/null | grep -q mosquitto; then mqtt=true; fi
+  .venv/bin/python - "$mqtt" <<'PY'
+import sys, yaml
+c = yaml.safe_load(open("config.yaml")) or {}
+c.setdefault("mqtt", {})["enabled"] = sys.argv[1] == "true"
+w = c.setdefault("web", {})
+w["enabled"] = True
+w["demo_scan"] = False
+yaml.safe_dump(c, open("config.yaml", "w"), sort_keys=False)
+PY
   say "Starting the Lights server"
   sed -e "s#__DIR__#$HOME_DIR#g" -e "s#__USER__#$USER#g" roomlights.service.in | sudo tee /etc/systemd/system/roomlights.service >/dev/null
   sudo systemctl daemon-reload && sudo systemctl enable -q roomlights && sudo systemctl restart roomlights

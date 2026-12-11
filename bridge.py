@@ -468,6 +468,8 @@ class Bridge:
             from roomlights.web import start_web
             log.info("starting the web app on port %s", web_cfg.get("port", 8090))
             web_runner = await start_web(self, web_cfg, HERE / "web")
+        else:
+            log.warning("web app is OFF (web.enabled: false in config.yaml): the apps can't connect")
 
         stop = asyncio.Event()
         for sig in (signal.SIGINT, signal.SIGTERM):
