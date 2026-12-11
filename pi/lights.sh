@@ -124,12 +124,18 @@ cmd_start() {
   say "Starting the Lights server"
   sed -e "s#__DIR__#$HOME_DIR#g" -e "s#__USER__#$USER#g" roomlights.service.in | sudo tee /etc/systemd/system/roomlights.service >/dev/null
   sudo systemctl daemon-reload && sudo systemctl enable -q roomlights && sudo systemctl restart roomlights
-  sleep 4
-  if curl -fs -o /dev/null http://localhost:8090/; then
+  # a Pi can take a while to load everything the first time
+  local up=""
+  for _ in $(seq 1 30); do
+    if curl -fs -o /dev/null http://localhost:8090/; then up=1; break; fi
+    sleep 2
+  done
+  if [ -n "$up" ]; then
     ok "Running. In the app use:  http://frame.local:8090  (or http://$(hostname -I | awk '{print $1}'):8090)"
   else
     bad "It didn't start. Screenshot this and send it to Claude:"
-    sudo journalctl -u roomlights -n 12 --no-pager
+    sudo systemctl status roomlights --no-pager -n 0 | head -6
+    sudo journalctl -u roomlights -b -n 15 --no-pager
   fi
 }
 
