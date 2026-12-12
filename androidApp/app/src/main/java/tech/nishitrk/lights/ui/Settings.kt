@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.LightbulbCircle
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -105,6 +106,19 @@ fun SettingsScreen(store: Store, open: (Sheet) -> Unit) {
       }
     }
     item {
+      Caps("Automations")
+      ListGroup {
+        ListRow(divider = false, onClick = { open(Sheet.Schedules) }) {
+          SettingsIcon(Icons.Rounded.Schedule, Color(0xFFFF9500)); Spacer(Modifier.width(12.dp))
+          Column(Modifier.weight(1f)) {
+            Text("Schedules & Away", color = T.text)
+            Text(schedulesSummary(store), color = T.text2, fontSize = 13.sp)
+          }
+          Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.text3)
+        }
+      }
+    }
+    item {
       Caps("Frame")
       ListGroup {
         Kv("Server", Api.host.removePrefix("https://").removePrefix("http://"), divider = false) { open(Sheet.Connect) }
@@ -126,6 +140,17 @@ fun SettingsScreen(store: Store, open: (Sheet) -> Unit) {
 @Composable
 private fun Kv(k: String, v: String, divider: Boolean = true, color: Color = T.text2, onClick: (() -> Unit)? = null) {
   ListRow(divider = divider, onClick = onClick) { Text(k, color = T.text, modifier = Modifier.weight(1f)); Text(v, color = color, maxLines = 1) }
+}
+
+private fun schedulesSummary(store: Store): String {
+  val n = store.schedules.count { it.enabled }
+  val away = store.away.enabled
+  return when {
+    away && n > 0 -> "Away on · $n schedule${if (n > 1) "s" else ""}"
+    away -> "Away mode on"
+    n > 0 -> "$n schedule${if (n > 1) "s" else ""}"
+    else -> "Off"
+  }
 }
 
 /** First run (and Settings › Server): where Frame is, and how to sign in. */

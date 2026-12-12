@@ -39,11 +39,44 @@ struct SceneInfo: Codable, Identifiable, Equatable, Hashable {
     var id: String { name }
 }
 
+/// What a schedule or away mode controls (same shape as a control Target, as JSON).
+struct SchedTarget: Codable, Equatable, Hashable { var kind: String; var id: String? }
+
+/// A schedule's action: a control command. Only the keys we set are sent; the Pi clamps and checks them.
+struct SchedAction: Codable, Equatable {
+    var state: String?
+    var brightness: Int?
+    var effect: String?
+    var colorTemp: Int?
+    var color: RGB?
+    enum CodingKeys: String, CodingKey { case state, brightness, effect, color; case colorTemp = "color_temp" }
+}
+
+struct Schedule: Codable, Identifiable, Equatable {
+    var id: String
+    var name: String
+    var enabled: Bool
+    var target: SchedTarget
+    var time: String        // "HH:MM"
+    var days: [Int]         // 0=Mon .. 6=Sun; [] = every day
+    var action: SchedAction
+}
+
+struct Away: Codable, Equatable {
+    var enabled: Bool
+    var start: String
+    var end: String
+    var target: SchedTarget
+    static let off = Away(enabled: false, start: "18:30", end: "23:00", target: SchedTarget(kind: "all", id: nil))
+}
+
 struct Status: Codable {
     var server: Int?
     var bulbs: [Bulb]
     var groups: [LightGroup]
     var scenes: [SceneInfo]?
+    var schedules: [Schedule]?
+    var away: Away?
     var houseRev: Int
     var defaultDriver: String?
     var profileReady: Bool?
@@ -51,7 +84,7 @@ struct Status: Codable {
     var demo: Bool?
     var who: String?
     enum CodingKeys: String, CodingKey {
-        case server, bulbs, groups, scenes, demo, who
+        case server, bulbs, groups, scenes, schedules, away, demo, who
         case houseRev = "house_rev", defaultDriver = "default_driver", profileReady = "profile_ready", demoScan = "demo_scan"
     }
 }

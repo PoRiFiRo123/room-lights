@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4 (Dec 2026)
+- Schedules: turn any light, group or room on or off at a time on chosen days (with a scene and brightness). Settings › Schedules & Away. The bridge fires them every minute. On web, Android and iPhone.
+- Away mode: while you're out, the bridge turns lights on and off at random within a time window so the place looks lived-in, then switches them off at the end.
+- `/api/schedules` (list/add/edit/delete) and `/api/away`; `/api/status` carries both (SERVER_VERSION 4). `roomlights/schedules.py`, scheduler loop in `bridge.py`.
+
 ## 2.3 (Dec 2026)
 - WiZ scenes: a "Scenes" tab in the control sheet with the bulb's dynamic scenes (Ocean, Sunset, Party, Fireplace, Forest, Relax, TV time, Candlelight and more). The bulb runs the scene itself; brightness still works. On web, Android and iPhone.
 - A bulb that can't run WiZ scenes (a Bluetooth bulb) shows the scene's representative colour instead.

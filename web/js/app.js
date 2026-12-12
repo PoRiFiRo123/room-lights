@@ -692,6 +692,9 @@ function renderSettings() {
     <div class="list">${bulbs.map(b => `<button class="row btn" data-eb="${b.id}">${icon("bulb")}<div class="grow"><div class="t">${esc(b.name)}</div>
         <div class="s">${esc(b.room)} · ${b.connected ? "connected" : "not reachable"}${b.driver === "mock" ? " · pretend" : ""}</div></div>${icon("chevron", "chev")}</button>`).join("")}
       <button class="row btn" id="sAdd"><span class="sico" style="--ic:#34c759">${icon("plus")}</span><div class="grow">Add bulb</div></button></div>
+    <div class="caps">Automations</div>
+    <div class="list"><button class="row btn" id="sSched"><span class="sico" style="--ic:#ff9500">${icon("clock")}</span>
+      <div class="grow"><div class="t">Schedules & Away</div><div class="s">${schedulesSummary()}</div></div>${icon("chevron", "chev")}</button></div>
     <div class="caps">Frame</div>
     <div class="list">
       <div class="row"><div class="grow">Server</div><div class="val">${location.host}</div></div>
@@ -705,10 +708,142 @@ function renderSettings() {
     <div style="text-align:center;color:var(--text-3);font-size:13px;margin:28px 0">Room Lights · Android and iPhone apps from GitHub Releases</div></div>`;
   $$("[data-eb]", v).forEach(r => r.onclick = () => editBulb(bulbs.find(b => b.id === r.dataset.eb)));
   $("#sAdd").onclick = addBulbFlow;
+  $("#sSched").onclick = openSchedules;
   $$("[data-theme-set]", v).forEach(b => b.onclick = () => { haptic(); setTheme(b.dataset.themeSet); renderSettings(); });
   $$("[data-acc]", v).forEach(b => b.onclick = () => { haptic(); setAccent(b.dataset.acc); renderSettings(); });
   $("#accCustom").oninput = e => setAccent("custom", e.target.value);
   $("#accCustom").onchange = () => renderSettings();
+}
+
+// ---------------------------------------------------------------- Schedules & Away
+const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+function daysLabel(days) {
+  if (!days || !days.length) return "Every day";
+  const set = days.join(",");
+  if (set === "0,1,2,3,4") return "Weekdays";
+  if (set === "5,6") return "Weekends";
+  return days.map(d => DAY_NAMES[d]).join(" ");
+}
+function targetName(t) {
+  if (!t || t.kind === "all") return "All lights";
+  if (t.kind === "group") return (S.status.groups.find(g => g.id === t.id) || {}).name || "Group";
+  if (t.kind === "bulb") return (S.status.bulbs.find(b => b.id === t.id) || {}).name || "Bulb";
+  return t.kind;
+}
+function actionLabel(a) {
+  if (!a || a.state === "OFF") return "Turn off";
+  const bits = [];
+  if (a.effect) bits.push(a.effect);
+  if (a.brightness) bits.push(`${Math.round(a.brightness / 2.55)}%`);
+  return "Turn on" + (bits.length ? ` · ${bits.join(" · ")}` : "");
+}
+function schedulesSummary() {
+  const n = (S.status.schedules || []).filter(s => s.enabled).length;
+  const away = S.status.away && S.status.away.enabled;
+  if (away) return n ? `Away on · ${n} schedule${n > 1 ? "s" : ""}` : "Away mode on";
+  return n ? `${n} schedule${n > 1 ? "s" : ""}` : "Off";
+}
+
+function openSchedules() {
+  const scheds = S.status.schedules || [];
+  const away = S.status.away || { enabled: false, start: "18:30", end: "23:00" };
+  const body = openSheet(`<div class="sheet-head"><div class="grow"><h3>Schedules & Away</h3><div class="meta">Let the lights run themselves</div></div></div>
+    <div class="list">
+      <div class="row"><span class="sico" style="--ic:#5e5ce6">${icon("moon")}</span>
+        <div class="grow"><div class="t">Away mode</div><div class="s">Light rooms at random while you're out</div></div>
+        <button class="switch ${away.enabled ? "on" : ""}" id="awayTog" aria-label="Away mode"></button></div>
+      ${away.enabled ? `<div class="row"><div class="grow">From</div><input type="time" class="tinput" id="awayStart" value="${away.start}"></div>
+      <div class="row"><div class="grow">Until</div><input type="time" class="tinput" id="awayEnd" value="${away.end}"></div>` : ""}
+    </div>
+    <div class="caps" style="margin-top:18px">Schedules</div>
+    <div class="list" id="schedList">${scheds.length ? scheds.map(s => `
+      <div class="row"><button class="switch sm ${s.enabled ? "on" : ""}" data-sen="${s.id}" aria-label="${esc(s.name)}"></button>
+        <button class="grow btn" data-se="${s.id}" style="text-align:left;background:none">
+          <div class="t">${esc(s.name)} · ${s.time}</div>
+          <div class="s">${daysLabel(s.days)} · ${esc(targetName(s.target))} · ${esc(actionLabel(s.action))}</div></button></div>`).join("")
+      : `<div class="row"><div class="grow s" style="color:var(--text-2)">No schedules yet</div></div>`}
+    </div>
+    <div class="btn-row"><button class="bt prominent" id="schAdd">${icon("plus")} Add schedule</button></div>`);
+
+  const saveAway = async (patch) => {
+    try {
+      const cur = S.status.away || { start: "18:30", end: "23:00" };
+      await api("PUT", "/api/away", { enabled: cur.enabled, start: cur.start, end: cur.end,
+        target: { kind: "all" }, ...patch });
+      await refresh(); openSchedules();
+    } catch (e) { toast(e.message); }
+  };
+  $("#awayTog", body).onclick = () => { haptic(); saveAway({ enabled: !away.enabled }); };
+  $("#awayStart", body)?.addEventListener("change", e => saveAway({ start: e.target.value }));
+  $("#awayEnd", body)?.addEventListener("change", e => saveAway({ end: e.target.value }));
+  $$("[data-sen]", body).forEach(t => t.onclick = async () => {
+    haptic();
+    const s = scheds.find(x => x.id === t.dataset.sen);
+    try { await api("PATCH", `/api/schedules/${s.id}`, { enabled: !s.enabled }); await refresh(); openSchedules(); }
+    catch (e) { toast(e.message); }
+  });
+  $$("[data-se]", body).forEach(r => r.onclick = () => scheduleEditor(scheds.find(x => x.id === r.dataset.se)));
+  $("#schAdd", body).onclick = () => scheduleEditor(null);
+}
+
+function scheduleEditor(sc) {
+  const a = sc?.action || { state: "ON", brightness: 180 };
+  const chosen = new Set(sc?.days || []);
+  const tval = !sc || sc.target.kind === "all" ? "all" : `${sc.target.kind}:${sc.target.id}`;
+  const isOn = (a.state || "ON") !== "OFF";
+  const bri = Math.round((a.brightness || 180) / 2.55);
+  const targetOpts = [`<option value="all"${tval === "all" ? " selected" : ""}>All lights</option>`]
+    .concat(S.status.groups.map(g => `<option value="group:${g.id}"${tval === `group:${g.id}` ? " selected" : ""}>${esc(g.name)}</option>`))
+    .concat(S.status.bulbs.map(b => `<option value="bulb:${b.id}"${tval === `bulb:${b.id}` ? " selected" : ""}>${esc(b.name)} (${esc(b.room)})</option>`)).join("");
+  const sceneOpts = [`<option value="">White / keep</option>`]
+    .concat((S.status.scenes || []).map(s => `<option value="${esc(s.name)}"${a.effect === s.name ? " selected" : ""}>${esc(s.name)}</option>`)).join("");
+
+  const body = openSheet(`<div class="sheet-head"><div class="grow"><h3>${sc ? "Edit schedule" : "New schedule"}</h3><div class="meta">What happens, and when</div></div></div>
+    <label class="field"><span>Name</span><input id="scName" value="${esc(sc?.name || "")}" placeholder="Lights off, Wake up…" maxlength="40"></label>
+    <label class="field"><span>Time</span><input type="time" class="tinput" id="scTime" value="${sc?.time || "22:00"}"></label>
+    <div class="caps" style="margin:14px 6px 8px">Days</div>
+    <div class="days" id="scDays">${DAY_NAMES.map((n, i) => `<button class="chip ${chosen.has(i) ? "on" : ""}" data-day="${i}">${n}</button>`).join("")}
+      <span class="hint" id="scDaysHint">${chosen.size ? "" : "Every day"}</span></div>
+    <label class="field"><span>Control</span><select id="scTarget">${targetOpts}</select></label>
+    <div class="caps" style="margin:14px 6px 8px">Action</div>
+    <div class="seg" id="scAct"><button class="${isOn ? "on" : ""}" data-act="on">Turn on</button><button class="${isOn ? "" : "on"}" data-act="off">Turn off</button></div>
+    <div id="scOnOpts" style="${isOn ? "" : "display:none"}">
+      <label class="field"><span>Scene</span><select id="scScene">${sceneOpts}</select></label>
+      <label class="field"><span>Brightness</span><input type="range" min="1" max="100" id="scBri" value="${bri}"></label>
+    </div>
+    <div class="btn-row"><button class="bt prominent" id="scSave">${sc ? "Save" : "Add schedule"}</button></div>
+    ${sc ? `<div class="btn-row"><button class="bt danger" id="scDel">${icon("trash")} Delete</button></div>` : ""}`);
+
+  let act = isOn ? "on" : "off";
+  $$("[data-day]", body).forEach(b => b.onclick = () => {
+    const d = +b.dataset.day; chosen.has(d) ? chosen.delete(d) : chosen.add(d);
+    b.classList.toggle("on", chosen.has(d)); $("#scDaysHint", body).textContent = chosen.size ? "" : "Every day";
+  });
+  $$("[data-act]", body).forEach(b => b.onclick = () => {
+    act = b.dataset.act; $$("[data-act]", body).forEach(x => x.classList.toggle("on", x === b));
+    $("#scOnOpts", body).style.display = act === "on" ? "" : "none";
+  });
+  $("#scSave", body).onclick = async () => {
+    const tv = $("#scTarget", body).value;
+    const target = tv === "all" ? { kind: "all" } : { kind: tv.split(":")[0], id: tv.split(":")[1] };
+    let action;
+    if (act === "off") action = { state: "OFF" };
+    else {
+      action = { state: "ON", brightness: Math.max(1, Math.round($("#scBri", body).value * 2.55)) };
+      const sv = $("#scScene", body).value; if (sv) action.effect = sv;
+    }
+    const payload = { name: $("#scName", body).value.trim() || "Schedule", time: $("#scTime", body).value,
+      days: [...chosen].sort((x, y) => x - y), target, action };
+    try {
+      sc ? await api("PATCH", `/api/schedules/${sc.id}`, payload) : await api("POST", "/api/schedules", payload);
+      await refresh(); openSchedules(); toast(sc ? "Saved" : "Schedule added");
+    } catch (e) { toast(e.message); }
+  };
+  $("#scDel", body)?.addEventListener("click", async () => {
+    if (!confirm(`Delete "${sc.name}"?`)) return;
+    try { await api("DELETE", `/api/schedules/${sc.id}`); await refresh(); openSchedules(); } catch (e) { toast(e.message); }
+  });
 }
 
 // ---------------------------------------------------------------- start

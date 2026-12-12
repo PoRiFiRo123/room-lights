@@ -19,12 +19,13 @@ from . import wiz as wiz_mod
 from .drivers import MockDriver, make_driver
 from .house import Conflict, Invalid
 from .profile import Profile
+from .schedules import Invalid as SchedInvalid
 
 log = logging.getLogger("roomlights.web")
 DEMO_PREFIX = "DE:AD:BE:EF:00:"
 # Bump when an app needs something new from the Pi; apps hide features a Pi too old to have.
-# 3: /api/status lists the WiZ scenes.
-SERVER_VERSION = 3
+# 3: /api/status lists the WiZ scenes.  4: schedules and away mode.
+SERVER_VERSION = 4
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -73,6 +74,11 @@ class WebApp:
         r.add_post("/api/groups", self.add_group)
         r.add_patch("/api/groups/{id}", self.edit_group)
         r.add_delete("/api/groups/{id}", self.delete_group)
+        r.add_get("/api/schedules", self.list_schedules)
+        r.add_post("/api/schedules", self.add_schedule)
+        r.add_patch("/api/schedules/{id}", self.edit_schedule)
+        r.add_delete("/api/schedules/{id}", self.delete_schedule)
+        r.add_put("/api/away", self.set_away)
         r.add_get("/sw.js", self.service_worker)
         r.add_static("/static", self.static)
 
@@ -83,7 +89,7 @@ class WebApp:
             return await handler(request)
         except web.HTTPException:
             raise
-        except Invalid as e:
+        except (Invalid, SchedInvalid) as e:
             return _err(str(e))
         except Exception as e:  # noqa: BLE001
             log.exception("API error")
@@ -128,6 +134,8 @@ class WebApp:
                       "bulbs": self._bulbs(),
                       "scenes": scene_mod.api(),
                       "groups": b.house.groups,
+                      "schedules": b.sched.schedules,
+                      "away": b.sched.away,
                       "house_rev": b.house.house["rev"],
                       "default_driver": b.defaults.get("driver", "mock"),
                       "profile_ready": bool(profile and not profile.missing()),
@@ -193,6 +201,29 @@ class WebApp:
         except KeyError:
             return _err("no such group", 404)
         return _json({"ok": True})
+
+    # --- schedules & away mode --------------------------------------------
+    async def list_schedules(self, _request):
+        return _json({"schedules": self.bridge.sched.schedules, "away": self.bridge.sched.away})
+
+    async def add_schedule(self, request):
+        return _json(self.bridge.sched.add(await _body(request)))
+
+    async def edit_schedule(self, request):
+        try:
+            return _json(self.bridge.sched.update(request.match_info["id"], await _body(request)))
+        except KeyError:
+            return _err("no such schedule", 404)
+
+    async def delete_schedule(self, request):
+        try:
+            self.bridge.sched.delete(request.match_info["id"])
+        except KeyError:
+            return _err("no such schedule", 404)
+        return _json({"ok": True})
+
+    async def set_away(self, request):
+        return _json(self.bridge.sched.set_away(await _body(request)))
 
     # --- adding bulbs -----------------------------------------------------
     async def scan(self, request):

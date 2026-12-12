@@ -95,6 +95,25 @@ try:
     call("DELETE", f"/api/groups/{g['id']}")
     call("DELETE", "/api/groups/nope", expect=404)
 
+    sched = call("GET", "/api/schedules")
+    check(isinstance(sched.get("schedules"), list) and "away" in sched, "schedules: list shape")
+    s1 = call("POST", "/api/schedules", {"name": "Night off", "target": {"kind": "all"},
+                                         "time": "23:30", "days": [0, 1, 2, 3, 4],
+                                         "action": {"state": "OFF"}})
+    check(s1.get("id") and s1["time"] == "23:30" and s1["days"] == [0, 1, 2, 3, 4], "schedules: created")
+    s2 = call("PATCH", f"/api/schedules/{s1['id']}", {"enabled": False, "time": "22:00"})
+    check(s2["enabled"] is False and s2["time"] == "22:00", "schedules: edited")
+    call("POST", "/api/schedules", {"name": "bad", "target": {"kind": "all"}, "time": "25:99",
+                                    "action": {"state": "OFF"}}, expect=400)
+    call("POST", "/api/schedules", {"name": "empty action", "target": {"kind": "all"},
+                                    "time": "08:00", "action": {}}, expect=400)
+    check(any(x["id"] == s1["id"] for x in call("GET", "/api/status")["schedules"]), "status: lists schedules")
+    aw = call("PUT", "/api/away", {"enabled": True, "start": "18:30", "end": "23:00",
+                                   "target": {"kind": "all"}})
+    check(aw["enabled"] is True and aw["start"] == "18:30", "away: set")
+    call("DELETE", f"/api/schedules/{s1['id']}")
+    call("DELETE", "/api/schedules/nope", expect=404)
+
     sc = call("POST", "/api/scan", {})
     check(len(sc.get("devices", [])) == 3, "scan: demo devices")
     call("POST", "/api/identify", {"address": "DE:AD:BE:EF:00:01"})

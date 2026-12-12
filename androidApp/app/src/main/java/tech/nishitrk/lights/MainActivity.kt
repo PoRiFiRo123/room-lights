@@ -65,6 +65,7 @@ import androidx.core.content.edit
 import tech.nishitrk.lights.logic.Bulb
 import tech.nishitrk.lights.logic.LightColor
 import tech.nishitrk.lights.logic.LightGroup
+import tech.nishitrk.lights.logic.Schedule
 import tech.nishitrk.lights.logic.Target
 import tech.nishitrk.lights.ui.Ambient
 import tech.nishitrk.lights.ui.AddBulbFlow
@@ -76,6 +77,8 @@ import tech.nishitrk.lights.ui.GroupEditor
 import tech.nishitrk.lights.ui.GroupsScreen
 import tech.nishitrk.lights.ui.HomeScreen
 import tech.nishitrk.lights.ui.LightsScreen
+import tech.nishitrk.lights.ui.ScheduleEditor
+import tech.nishitrk.lights.ui.SchedulesScreen
 import tech.nishitrk.lights.ui.SettingsScreen
 import tech.nishitrk.lights.ui.T
 import tech.nishitrk.lights.ui.color
@@ -88,6 +91,8 @@ sealed class Sheet {
   data class EditBulb(val bulb: Bulb) : Sheet()
   data class EditGroup(val group: LightGroup?) : Sheet()
   data class AddBulb(val space: String? = null) : Sheet()
+  data object Schedules : Sheet()
+  data class EditSchedule(val schedule: Schedule?) : Sheet()
   data object Connect : Sheet()
 }
 
@@ -168,6 +173,8 @@ fun App(store: Store, startTab: String, onTab: (String) -> Unit) {
         is Sheet.EditBulb -> BulbEditor(store, s.bulb) { sheet = null }
         is Sheet.EditGroup -> GroupEditor(store, s.group) { sheet = null }
         is Sheet.AddBulb -> AddBulbFlow(store, s.space) { sheet = null }
+        Sheet.Schedules -> SchedulesScreen(store, onEdit = { sheet = Sheet.EditSchedule(it) })
+        is Sheet.EditSchedule -> ScheduleEditor(store, s.schedule) { sheet = Sheet.Schedules }
         Sheet.Connect -> ConnectScreen(store) { sheet = null }
       }
     }

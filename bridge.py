@@ -12,8 +12,10 @@ import asyncio
 import json
 import logging
 import os
+import random
 import signal
 import socket
+import time
 from pathlib import Path
 
 import paho.mqtt.client as mqtt
@@ -21,6 +23,7 @@ import yaml
 
 from roomlights import house as house_mod
 from roomlights import scenes as scene_mod
+from roomlights import schedules as sched_mod
 from roomlights import store
 from roomlights.audio import Analyzer
 from roomlights.colors import MAX_K, MIN_K, clamp, scale_rgb
@@ -283,6 +286,9 @@ class Bridge:
         if not self.store_path.exists() and legacy_path.exists():
             legacy_path.replace(self.store_path)
         self.house = house_mod.Store(self.data_dir)
+        self.sched = sched_mod.Store(self.data_dir)
+        self._away_on = False     # whether away mode is currently driving the lights
+        self._away_next = 0.0     # next time away mode reshuffles which bulbs are on
         from roomlights import wiz as wiz_mod
         wiz_mod.load_key(self.data_dir)  # WiZ firmware that wants signed commands (wiz_key.py)
         self._analyzer = None
@@ -443,6 +449,60 @@ class Bridge:
             self.bulbs[bid].command(dict(cmd))
         return ids
 
+    # --- schedules and away mode -----------------------------------------
+    async def scheduler_loop(self):
+        """Once a minute: fire any schedule that's due, and drive away mode."""
+        fired = {}  # schedule id -> the "date HH:MM" it last fired, so it fires once per due minute
+        while True:
+            now = time.localtime()
+            stamp = time.strftime("%Y-%m-%d %H:%M", now)
+            hm = time.strftime("%H:%M", now)
+            for sc in list(self.sched.schedules):
+                if not sc.get("enabled") or sc.get("time") != hm:
+                    continue
+                days = sc.get("days") or []
+                if days and now.tm_wday not in days:
+                    continue
+                if fired.get(sc["id"]) == stamp:
+                    continue
+                fired[sc["id"]] = stamp
+                t = sc.get("target") or {}
+                try:
+                    ids = self.control(t.get("kind", "all"), t.get("id"), sc["action"])
+                    log.info("schedule '%s' fired -> %d bulb(s)", sc.get("name"), len(ids))
+                except Exception as e:  # noqa: BLE001
+                    log.warning("schedule '%s' failed: %s", sc.get("name"), e)
+            try:
+                self._away_tick(hm)
+            except Exception as e:  # noqa: BLE001
+                log.warning("away mode: %s", e)
+            await asyncio.sleep(20)
+
+    def _away_tick(self, hm):
+        a = self.sched.away
+        if not a.get("enabled"):
+            self._away_on = False
+            return
+        t = a.get("target") or {"kind": "all"}
+        ids = self.target_ids(t.get("kind", "all"), t.get("id"))
+        if not sched_mod.in_window(hm, a["start"], a["end"]):
+            if self._away_on:  # window just ended: switch everything off once
+                for bid in ids:
+                    self.bulbs[bid].command({"state": "OFF"})
+                self._away_on = False
+            return
+        self._away_on = True
+        if time.time() < self._away_next or not ids:
+            return
+        self._away_next = time.time() + random.randint(600, 1500)  # reshuffle every 10-25 min
+        lit = set(random.sample(ids, k=random.randint(1, max(1, len(ids) // 2))))
+        for bid in ids:
+            if bid in lit:
+                self.bulbs[bid].command({"state": "ON", "color_temp": 2700,
+                                         "brightness": random.randint(120, 220)})
+            else:
+                self.bulbs[bid].command({"state": "OFF"})
+
     @staticmethod
     def dump_tasks():
         """kill -USR1 <pid>: log where every task is waiting (for 'it hangs' bugs)."""
@@ -476,6 +536,7 @@ class Bridge:
         for bid, cmd in (self.cfg.get("demo_states") or {}).items():
             if bid in self.bulbs:
                 self.bulbs[bid].command(cmd)
+        scheduler = asyncio.create_task(self.scheduler_loop())
 
         web_runner = None
         web_cfg = self.cfg.get("web", {}) or {}
@@ -491,6 +552,7 @@ class Bridge:
             self.loop.add_signal_handler(sig, stop.set)
         await stop.wait()
         log.info("shutting down")
+        scheduler.cancel()
         if web_runner:
             await web_runner.cleanup()
         for t in self.tasks.values():

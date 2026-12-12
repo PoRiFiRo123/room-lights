@@ -24,6 +24,8 @@ final class Store {
     var bulbs: [Bulb] { status?.bulbs ?? [] }
     var groups: [LightGroup] { status?.groups ?? [] }
     var scenes: [SceneInfo] { status?.scenes ?? [] }
+    var schedules: [Schedule] { status?.schedules ?? [] }
+    var away: Away { status?.away ?? .off }
     var sortedFloors: [Floor] { house.floors.sorted { $0.level < $1.level } }
 
     func start() {

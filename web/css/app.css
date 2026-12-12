@@ -257,6 +257,16 @@ svg.i.fill { fill: currentColor; stroke: none; }
 .scene span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scene.on { background: var(--tile-on); color: var(--tile-on-text); box-shadow: var(--shadow-card); }
 .scene:active { transform: scale(.97); }
+.switch.sm { width: 40px; height: 24px; }
+.switch.sm::after { width: 20px; height: 20px; }
+.switch.sm.on::after { transform: translateX(16px); }
+.days { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 2px; }
+.days .chip { padding: 7px 11px; border-radius: 11px; background: var(--fill); color: var(--text); font-size: 13px; font-weight: 600; }
+.days .chip.on { background: var(--tile-on); color: var(--tile-on-text); }
+.days .chip:active { transform: scale(.95); }
+.days .hint { color: var(--text-2); font-size: 13px; margin-left: 4px; }
+.tinput, .field select { font: inherit; color: var(--text); background: var(--fill); border: 0; border-radius: 10px; padding: 8px 10px; }
+.field select { width: 100%; -webkit-appearance: none; appearance: none; }
 .members { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 20px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 500;
   background: var(--fill); white-space: nowrap; transition: background .25s; }

@@ -35,12 +35,43 @@ data class Bulb(
 /** A WiZ dynamic scene the bulb can run: name + a representative colour for the button. */
 @Serializable data class SceneInfo(val name: String, val color: RGB)
 
+/** What a schedule or away mode controls (same shape as a control Target). */
+@Serializable data class SchedTarget(val kind: String, val id: String? = null)
+
+/** A schedule's action: a control command. Only the keys set are sent; the Pi clamps and checks them. */
+@Serializable data class SchedAction(
+  val state: String? = null,
+  val brightness: Int? = null,
+  val effect: String? = null,
+  @SerialName("color_temp") val colorTemp: Int? = null,
+  val color: RGB? = null,
+)
+
+@Serializable data class Schedule(
+  val id: String,
+  val name: String,
+  val enabled: Boolean = true,
+  val target: SchedTarget,
+  val time: String,              // "HH:MM"
+  val days: List<Int> = emptyList(),   // 0=Mon .. 6=Sun; empty = every day
+  val action: SchedAction,
+)
+
+@Serializable data class Away(
+  val enabled: Boolean = false,
+  val start: String = "18:30",
+  val end: String = "23:00",
+  val target: SchedTarget = SchedTarget("all"),
+)
+
 @Serializable
 data class Status(
   val server: Int? = null,
   val bulbs: List<Bulb> = emptyList(),
   val groups: List<LightGroup> = emptyList(),
   val scenes: List<SceneInfo> = emptyList(),
+  val schedules: List<Schedule> = emptyList(),
+  val away: Away = Away(),
   @SerialName("house_rev") val houseRev: Int = 0,
   @SerialName("default_driver") val defaultDriver: String? = null,
   @SerialName("profile_ready") val profileReady: Boolean? = null,

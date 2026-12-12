@@ -58,6 +58,11 @@ struct SettingsView: View {
                     }
                     Button { adding = true } label: { SettingsLabel(title: "Add bulb", symbol: "plus", color: Color(hex: "#34C759")) }
                 }
+                Section("Automations") {
+                    NavigationLink { SchedulesView() } label: {
+                        SettingsLabel(title: "Schedules & Away", symbol: "clock.fill", color: Color(hex: "#FF9500"))
+                    }
+                }
                 Section("Frame") {
                     Button { connect = true } label: { LabeledContent("Server", value: API.shared.host.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")) }
                         .foregroundStyle(Color.primary)
