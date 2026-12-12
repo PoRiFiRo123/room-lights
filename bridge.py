@@ -20,6 +20,7 @@ import paho.mqtt.client as mqtt
 import yaml
 
 from roomlights import house as house_mod
+from roomlights import scenes as scene_mod
 from roomlights import store
 from roomlights.audio import Analyzer
 from roomlights.colors import MAX_K, MIN_K, clamp, scale_rgb
@@ -27,7 +28,8 @@ from roomlights.drivers import make_driver
 
 log = logging.getLogger("roomlights")
 HERE = Path(__file__).resolve().parent
-EFFECTS = ["none", "music"]
+# "none", audio-reactive "music", then the WiZ dynamic scenes (roomlights/scenes.py).
+EFFECTS = ["none", "music"] + scene_mod.names()
 
 
 class Bulb:
@@ -198,6 +200,17 @@ class Bulb:
                     await d.brightness(100)
                 self.music_task = asyncio.create_task(self.music_loop())
             return
+        sc = scene_mod.by_name(s["effect"])
+        if sc:
+            if self.sent.get("scene") != sc.name:
+                await d.scene(sc.scene_id, sc.rgb, pct)
+                self.sent = {"on": True, "scene": sc.name, "scene_bri": pct}
+            elif d.has_brightness and self.sent.get("scene_bri") != pct:
+                await d.brightness(pct)  # dim the running scene without restarting it
+                self.sent["scene_bri"] = pct
+            return
+        self.sent.pop("scene", None)  # left scene mode: a later scene must be re-sent
+        self.sent.pop("scene_bri", None)
         if s["color_mode"] == "rgb":
             rgb = (s["color"]["r"], s["color"]["g"], s["color"]["b"])
             if d.has_brightness:

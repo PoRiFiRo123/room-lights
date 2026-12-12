@@ -69,6 +69,8 @@ async def _run():
         assert (bulb.state["r"], bulb.state["g"], bulb.state["b"]) == (255, 0, 40)
         await d.white(9000, 60)
         assert bulb.state["temp"] == 6500 and bulb.state["dimming"] == 60
+        await d.scene(4, (204, 0, 160), 70)  # Party: the bulb runs sceneId, dimming still applies
+        assert bulb.state["sceneId"] == 4 and bulb.state["dimming"] == 70
         await d.power(False)
         assert bulb.state["state"] is False
 

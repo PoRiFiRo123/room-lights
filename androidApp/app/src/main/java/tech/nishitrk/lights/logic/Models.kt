@@ -32,11 +32,15 @@ data class Bulb(
 
 @Serializable data class LightGroup(val id: String, val name: String, val icon: String? = null, val bulbs: List<String>)
 
+/** A WiZ dynamic scene the bulb can run: name + a representative colour for the button. */
+@Serializable data class SceneInfo(val name: String, val color: RGB)
+
 @Serializable
 data class Status(
   val server: Int? = null,
   val bulbs: List<Bulb> = emptyList(),
   val groups: List<LightGroup> = emptyList(),
+  val scenes: List<SceneInfo> = emptyList(),
   @SerialName("house_rev") val houseRev: Int = 0,
   @SerialName("default_driver") val defaultDriver: String? = null,
   @SerialName("profile_ready") val profileReady: Boolean? = null,

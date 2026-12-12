@@ -14,6 +14,7 @@ from pathlib import Path
 
 from aiohttp import web
 
+from . import scenes as scene_mod
 from . import wiz as wiz_mod
 from .drivers import MockDriver, make_driver
 from .house import Conflict, Invalid
@@ -22,7 +23,8 @@ from .profile import Profile
 log = logging.getLogger("roomlights.web")
 DEMO_PREFIX = "DE:AD:BE:EF:00:"
 # Bump when an app needs something new from the Pi; apps hide features a Pi too old to have.
-SERVER_VERSION = 2
+# 3: /api/status lists the WiZ scenes.
+SERVER_VERSION = 3
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -124,6 +126,7 @@ class WebApp:
         profile = self.default_profile()
         return _json({"server": SERVER_VERSION,
                       "bulbs": self._bulbs(),
+                      "scenes": scene_mod.api(),
                       "groups": b.house.groups,
                       "house_rev": b.house.house["rev"],
                       "default_driver": b.defaults.get("driver", "mock"),

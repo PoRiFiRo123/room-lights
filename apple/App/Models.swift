@@ -32,10 +32,18 @@ struct LightGroup: Codable, Identifiable, Equatable {
     var bulbs: [String]
 }
 
+/// A WiZ dynamic scene the bulb can run: name + a representative colour for the button.
+struct SceneInfo: Codable, Identifiable, Equatable, Hashable {
+    var name: String
+    var color: RGB
+    var id: String { name }
+}
+
 struct Status: Codable {
     var server: Int?
     var bulbs: [Bulb]
     var groups: [LightGroup]
+    var scenes: [SceneInfo]?
     var houseRev: Int
     var defaultDriver: String?
     var profileReady: Bool?
@@ -43,7 +51,7 @@ struct Status: Codable {
     var demo: Bool?
     var who: String?
     enum CodingKeys: String, CodingKey {
-        case server, bulbs, groups, demo, who
+        case server, bulbs, groups, scenes, demo, who
         case houseRev = "house_rev", defaultDriver = "default_driver", profileReady = "profile_ready", demoScan = "demo_scan"
     }
 }

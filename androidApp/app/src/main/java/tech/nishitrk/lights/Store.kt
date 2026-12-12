@@ -16,6 +16,7 @@ import tech.nishitrk.lights.logic.House
 import tech.nishitrk.lights.logic.LightGroup
 import tech.nishitrk.lights.logic.LightState
 import tech.nishitrk.lights.logic.RGB
+import tech.nishitrk.lights.logic.SceneInfo
 import tech.nishitrk.lights.logic.Space
 import tech.nishitrk.lights.logic.Status
 import tech.nishitrk.lights.logic.Summary
@@ -40,6 +41,7 @@ class Store : ViewModel() {
 
   val bulbs: List<Bulb> get() = status?.bulbs ?: emptyList()
   val groups: List<LightGroup> get() = status?.groups ?: emptyList()
+  val scenes: List<SceneInfo> get() = status?.scenes ?: emptyList()
   val sortedFloors: List<Floor> get() = house.floors.sortedBy { it.level }
 
   fun start() {

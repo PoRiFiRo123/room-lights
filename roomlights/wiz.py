@@ -253,6 +253,11 @@ class WizDriver(BaseDriver):
         self.pct = pct
         await self._set(state=True, temp=int(max(MIN_K, min(MAX_K, kelvin))), dimming=self._dim(pct))
 
+    async def scene(self, scene_id, _rgb, pct):
+        self.pct = pct
+        # The bulb runs the dynamic scene itself; dimming still applies.
+        await self._set(state=True, sceneId=int(scene_id), dimming=self._dim(pct))
+
     @staticmethod
     def _dim(pct):
         return int(max(10, min(100, round(pct))))  # WiZ dimming runs 10-100

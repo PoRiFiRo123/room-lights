@@ -143,7 +143,7 @@ fun ControlPanel(store: Store, target: Target, onEditBulb: (Bulb) -> Unit, onEdi
       }
       Spacer(Modifier.width(18.dp))
       Column(Modifier.weight(1f)) {
-        Segmented(listOf("colour" to "Colour", "white" to "White", "music" to "Music"), tab, { mode = it })
+        Segmented(listOf("colour" to "Colour", "white" to "White", "scenes" to "Scenes", "music" to "Music"), tab, { mode = it })
         when (tab) {
           "colour" -> {
             val hs = liveHS ?: (if (s.lead.colorMode == "rgb" && s.lead.color != null) LightColor.toHS(s.lead.color) else 30.0 to 0.7)
@@ -231,6 +231,31 @@ fun ControlPanel(store: Store, target: Target, onEditBulb: (Bulb) -> Unit, onEdi
                 }
               }
             }
+          }
+          "scenes" -> {
+            val activeScene = if (s.on) s.lead.effect else ""
+            Spacer(Modifier.height(16.dp))
+            store.scenes.chunked(2).forEach { row ->
+              Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { sc ->
+                  val selected = activeScene == sc.name
+                  Row(
+                    Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp))
+                      .background(if (selected) T.tileOn else T.fill)
+                      .tap { store.send(target, mapOf("state" to "ON", "effect" to sc.name)) }
+                      .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Box(Modifier.size(16.dp).clip(CircleShape).background(sc.color.color()))
+                    Spacer(Modifier.width(9.dp))
+                    Text(sc.name, color = if (selected) Color.Black else T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                  }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+              }
+            }
+            Text("Dynamic scenes run on the bulb. Brightness still works.", color = T.text2, fontSize = 13.sp,
+              textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
           }
           else -> {
             val live = s.on && s.lead.effect == "music"

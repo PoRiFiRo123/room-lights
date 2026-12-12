@@ -69,6 +69,7 @@ function ambient() {
 
 // ---------------------------------------------------------------- the app object the control sheet talks to
 const app = {
+  get scenes() { return S.status.scenes || []; },
   bulbsFor(t) {
     const all = S.status.bulbs;
     if (t.kind === "bulb") return all.filter(b => b.id === t.id);
@@ -219,7 +220,8 @@ function renderHomeStrip() {
 
 function tileHTML({ kind, id, title, sub, icon: ic, bulbs, key }) {
   const s = summary(bulbs), on = s.state === "ON", c = colourOf(s);
-  const status = sub || (on ? (s.effect === "music" ? "Music" : `${s.onCount === s.count ? "" : s.onCount + " on · "}${Math.round(s.brightness / 2.55)}%`) : bulbs.length ? "Off" : "No lights");
+  const effectName = s.effect && s.effect !== "none" ? (s.effect === "music" ? "Music" : s.effect) : null;
+  const status = sub || (on ? (effectName || `${s.onCount === s.count ? "" : s.onCount + " on · "}${Math.round(s.brightness / 2.55)}%`) : bulbs.length ? "Off" : "No lights");
   const warn = bulbs.some(b => !b.connected);
   return `<button class="tile ${on ? "on" : ""}" style="--c:${css(c)}" data-kind="${kind}" data-id="${esc(id || "")}" data-key="${key}">
     <div class="ico" data-toggle="1">${icon(ic || "bulb")}</div><div class="tx"><div class="t">${esc(title)}</div><div class="s">${esc(status)}</div></div>
@@ -304,7 +306,7 @@ function renderGroups() {
       <div style="display:flex;justify-content:space-between;align-items:flex-start">
         <div class="tile ${on ? "on" : ""}" style="padding:0;min-height:0;background:none;border:0;--c:${cols[0] || "var(--accent)"}"><div class="ico" data-gtoggle="${g.id}">${icon(g.icon || "bulb")}</div></div>
         <div class="dots">${bs.slice(0, 6).map(b => `<i style="background:${b.state.state === "ON" ? css(colourOf(b.state)) : ""}"></i>`).join("")}</div></div>
-      <div><div class="gname">${esc(g.name)}</div><div class="gmeta">${bs.length} bulbs · ${on ? (s.effect === "music" ? "Music" : Math.round(s.brightness / 2.55) + "%") : "Off"}</div></div></button>`;
+      <div><div class="gname">${esc(g.name)}</div><div class="gmeta">${bs.length} bulbs · ${on ? (s.effect && s.effect !== "none" ? (s.effect === "music" ? "Music" : s.effect) : Math.round(s.brightness / 2.55) + "%") : "Off"}</div></div></button>`;
   }).join("")}</div>`;
   $$("[data-g]").forEach(c => c.onclick = e => {
     const g = gs.find(x => x.id === c.dataset.g);

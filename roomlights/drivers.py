@@ -48,6 +48,12 @@ class BaseDriver:
         # Fallback for bulbs without a white command: approximate with RGB.
         await self.rgb(*scale_rgb(kelvin_to_rgb(kelvin), pct))
 
+    async def scene(self, scene_id, rgb, pct):
+        # A bulb that can't run WiZ dynamic scenes shows the scene's representative colour instead.
+        await self.rgb(*(scale_rgb(rgb, pct) if not self.has_brightness else rgb))
+        if self.has_brightness:
+            await self.brightness(pct)
+
 
 class MockDriver(BaseDriver):
     """Prints a coloured block in the terminal instead of talking to a bulb."""
@@ -99,6 +105,11 @@ class MockDriver(BaseDriver):
         self.color = kelvin_to_rgb(kelvin)
         self.pct = pct
         self._show(f"white {kelvin}K")
+
+    async def scene(self, scene_id, rgb, pct):
+        self.color = rgb
+        self.pct = pct
+        self._show(f"scene {scene_id}")
 
 
 class TemplateDriver(BaseDriver):

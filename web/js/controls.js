@@ -33,7 +33,8 @@ function render(app) {
   const bulbs = app.bulbsFor(target);
   if (!bulbs.length && target.kind === "bulb") { closeSheet(); return; }
   const s = summary(bulbs), on = s.state === "ON";
-  const mode = current.mode || (s.effect === "music" ? "music" : s.color_mode === "rgb" ? "colour" : "white");
+  const isScene = s.effect && s.effect !== "none" && s.effect !== "music";
+  const mode = current.mode || (s.effect === "music" ? "music" : isScene ? "scenes" : s.color_mode === "rgb" ? "colour" : "white");
   const c = colourOf(s), pct = Math.round((s.brightness || 255) / 2.55);
   el.style.setProperty("--glow", `${c.r},${c.g},${c.b}`);
   const meta = target.kind === "bulb" ? esc(bulbs[0].room) + (bulbs[0].connected ? "" : " · not reachable")
@@ -52,6 +53,12 @@ function render(app) {
     const k = s.color_mode === "color_temp" ? s.color_temp : 4000;
     pane = `<div class="tslider" id="tslider"><div class="knob" style="left:${((k - 2700) / 3800) * 100}%;background:${css(kelvin(k))}"></div></div>
       <div class="presets">${WHITES.map(([n, kk]) => `<button data-k="${kk}">${n}<br><span style="color:var(--text-2);font-weight:500">${kk}K</span></button>`).join("")}</div>`;
+  } else if (mode === "scenes") {
+    pane = `<div class="scenes">${(app.scenes || []).map(sc => {
+      const active = on && s.effect === sc.name;
+      return `<button class="scene ${active ? "on" : ""}" data-scene="${esc(sc.name)}" style="--sc:${sc.color.r},${sc.color.g},${sc.color.b}"><i></i><span>${esc(sc.name)}</span></button>`;
+    }).join("")}</div>
+      <div style="color:var(--text-2);font-size:13px;text-align:center;margin-top:12px">Dynamic scenes run on the bulb. Brightness still works.</div>`;
   } else {
     const live = on && s.effect === "music";
     pane = `<div class="music-box"><div class="eq ${live ? "live" : ""}"><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -77,7 +84,7 @@ function render(app) {
     </div>
     <div class="ctrl">
       <div class="vslider ${on ? "" : "off"}" id="vs"><div class="fill" style="height:${pct}%"></div><div class="pct">${on ? pct + "%" : "Off"}</div><div class="bulb">${icon("bulb")}</div></div>
-      <div><div class="seg">${["colour", "white", "music"].map(m => `<button class="${m === mode ? "on" : ""}" data-mode="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join("")}</div>${pane}</div>
+      <div><div class="seg">${["colour", "white", "scenes", "music"].map(m => `<button class="${m === mode ? "on" : ""}" data-mode="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join("")}</div>${pane}</div>
     </div>${members}${extra}`;
 
   const send = throttle(cmd => app.send(target, cmd), 110);
@@ -117,6 +124,7 @@ function render(app) {
     send({ state: "ON", color_temp: k });
   });
   $$("[data-k]", el).forEach(b => b.onclick = () => { haptic(); app.send(target, { state: "ON", color_temp: +b.dataset.k }); });
+  $$("[data-scene]", el).forEach(b => b.onclick = () => { haptic(); app.send(target, { state: "ON", effect: b.dataset.scene }); });
   const mb = $("#musicBtn", el);
   if (mb) mb.onclick = () => { haptic(); app.send(target, on && s.effect === "music" ? { effect: "none" } : { state: "ON", effect: "music" }); };
   $$("[data-member]", el).forEach(b => b.onclick = () => {

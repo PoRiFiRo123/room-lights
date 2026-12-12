@@ -219,6 +219,7 @@ svg.i.fill { fill: currentColor; stroke: none; }
 
 /* ---------- control panel ---------- */
 .ctrl { display: grid; grid-template-columns: 106px 1fr; gap: 18px; align-items: start; }
+.ctrl > * { min-width: 0; }  /* let the right column shrink instead of overflowing the sheet */
 .vslider { position: relative; height: 300px; border-radius: 32px; overflow: hidden; touch-action: none; cursor: ns-resize; background: var(--fill); }
 .vslider .fill { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(var(--glow), 1); transition: height .12s;
   box-shadow: 0 0 44px rgba(var(--glow), .55); }
@@ -249,6 +250,13 @@ svg.i.fill { fill: currentColor; stroke: none; }
 .eq i:nth-child(2) { animation-delay: -.3s } .eq i:nth-child(3) { animation-delay: -.6s }
 .eq i:nth-child(4) { animation-delay: -.15s } .eq i:nth-child(5) { animation-delay: -.45s } .eq i:nth-child(6) { animation-delay: -.75s }
 @keyframes eq { 50% { height: 100% } }
+.scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.scene { display: flex; align-items: center; gap: 9px; padding: 11px 12px; border-radius: 14px; font-size: 14px; font-weight: 600;
+  color: var(--text); background: var(--fill); text-align: left; min-width: 0; transition: background .25s, box-shadow .25s; }
+.scene i { width: 16px; height: 16px; border-radius: 50%; flex: none; background: rgb(var(--sc)); box-shadow: 0 0 10px rgba(var(--sc), .7); }
+.scene span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene.on { background: var(--tile-on); color: var(--tile-on-text); box-shadow: var(--shadow-card); }
+.scene:active { transform: scale(.97); }
 .members { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 20px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 500;
   background: var(--fill); white-space: nowrap; transition: background .25s; }

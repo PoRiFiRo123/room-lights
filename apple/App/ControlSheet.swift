@@ -38,11 +38,12 @@ struct ControlSheet: View {
                     brightness(s, glow: glow)
                     VStack(spacing: 14) {
                         Picker("Mode", selection: Binding(get: { tab }, set: { mode = $0 })) {
-                            Text("Colour").tag("colour"); Text("White").tag("white"); Text("Music").tag("music")
+                            Text("Colour").tag("colour"); Text("White").tag("white"); Text("Scenes").tag("scenes"); Text("Music").tag("music")
                         }.pickerStyle(.segmented)
                         switch tab {
                         case "colour": colourPane(s)
                         case "white": whitePane(s)
+                        case "scenes": scenesPane(s)
                         default: musicPane(s)
                         }
                     }
@@ -187,6 +188,33 @@ struct ControlSheet: View {
                     }.buttonStyle(.plain)
                 }
             }
+        }
+    }
+
+    // MARK: scenes
+
+    private func scenesPane(_ s: Summary) -> some View {
+        let active = s.on ? s.lead.effect : ""
+        return VStack(spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+                ForEach(store.scenes) { sc in
+                    let on = active == sc.name
+                    Button { store.send(target, ["state": "ON", "effect": sc.name]) } label: {
+                        HStack(spacing: 9) {
+                            Circle().fill(Color(rgb: sc.color)).frame(width: 16, height: 16)
+                                .shadow(color: Color(rgb: sc.color).opacity(0.7), radius: 5)
+                            Text(sc.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 12).frame(height: 46)
+                        .foregroundStyle(on ? Color.black : Color.primary)
+                        .background(on ? Theme.tileOn : Theme.fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .shadow(color: .black.opacity(on ? 0.08 : 0), radius: 6, y: 2)
+                    }.buttonStyle(.plain)
+                }
+            }
+            Text("Dynamic scenes run on the bulb. Brightness still works.")
+                .font(.footnote).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
         }
     }
 

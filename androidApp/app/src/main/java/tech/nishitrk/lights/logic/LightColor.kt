@@ -49,11 +49,13 @@ class Summary(bulbs: List<Bulb>) {
   val count = bulbs.size
   val lead: LightState = (lit.firstOrNull() ?: bulbs.firstOrNull())?.state ?: LightState("OFF", 255, "color_temp", "none", null, 4000)
   val percent get() = (lead.brightness / 2.55).roundToInt()
-  val mode get() = if (lead.effect == "music") "music" else if (lead.colorMode == "rgb") "colour" else "white"
+  val isScene get() = lead.effect != "none" && lead.effect != "music"
+  val mode get() = if (lead.effect == "music") "music" else if (isScene) "scenes" else if (lead.colorMode == "rgb") "colour" else "white"
   val status: String get() = when {
     count == 0 -> "No lights"
     !on -> "Off"
     lead.effect == "music" -> "Music"
+    isScene -> lead.effect
     else -> (if (onCount == count) "" else "$onCount on · ") + "$percent%"
   }
 }

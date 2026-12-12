@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3 (Dec 2026)
+- WiZ scenes: a "Scenes" tab in the control sheet with the bulb's dynamic scenes (Ocean, Sunset, Party, Fireplace, Forest, Relax, TV time, Candlelight and more). The bulb runs the scene itself; brightness still works. On web, Android and iPhone.
+- A bulb that can't run WiZ scenes (a Bluetooth bulb) shows the scene's representative colour instead.
+- The tile and group subtitles name the scene that's running. `/api/status` lists the scenes (SERVER_VERSION 3). `roomlights/scenes.py`.
+
 ## 2.2 (Dec 2026)
 - WiZ firmware 1.34+/1.38+: signed setPilot (sigTs + HMAC-SHA256 with the home's udp_signing_key); `wiz_key.py` saves the key from the WiZ app's local-integration export.
 - WiZ discovery falls back to asking every address on the network when the router drops broadcasts.

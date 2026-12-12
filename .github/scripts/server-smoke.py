@@ -81,6 +81,12 @@ try:
     check(len(r["updated"]) == 6, "control: all")
     call("POST", "/api/control", {"target": {"kind": "moon"}, "cmd": {}}, expect=400)
 
+    check(isinstance(st.get("scenes"), list) and len(st["scenes"]) >= 8, "status: scene list")
+    check(any(x["name"] == "Party" for x in st.get("scenes", [])), "status: a known scene")
+    r = call("POST", "/api/control", {"target": {"kind": "bulb", "id": "desk"}, "cmd": {"state": "ON", "effect": "Party"}})
+    check({b["id"]: b["state"] for b in r["bulbs"]}["desk"]["effect"] == "Party", "control: scene set")
+    call("POST", "/api/control", {"target": {"kind": "bulb", "id": "desk"}, "cmd": {"effect": "NotAScene"}}, expect=200)
+
     g = call("POST", "/api/groups", {"name": "Pair", "bulbs": ["desk", "kitchen", "ghost"]})
     check(g.get("bulbs") == ["desk", "kitchen"], "groups: unknown bulbs dropped")
     g2 = call("PATCH", f"/api/groups/{g['id']}", {"name": "Desk + kitchen", "bulbs": ["desk"]})

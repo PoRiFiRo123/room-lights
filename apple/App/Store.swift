@@ -23,6 +23,7 @@ final class Store {
 
     var bulbs: [Bulb] { status?.bulbs ?? [] }
     var groups: [LightGroup] { status?.groups ?? [] }
+    var scenes: [SceneInfo] { status?.scenes ?? [] }
     var sortedFloors: [Floor] { house.floors.sorted { $0.level < $1.level } }
 
     func start() {
@@ -160,11 +161,13 @@ struct Summary {
         lead = (lit.first ?? bulbs.first)?.state ?? LightState(state: "OFF", brightness: 255, colorMode: "color_temp", effect: "none", color: nil, colorTemp: 4000)
     }
     var percent: Int { Int((Double(lead.brightness) / 2.55).rounded()) }
-    var mode: String { lead.effect == "music" ? "music" : lead.colorMode == "rgb" ? "colour" : "white" }
+    var isScene: Bool { lead.effect != "none" && lead.effect != "music" }
+    var mode: String { lead.effect == "music" ? "music" : isScene ? "scenes" : lead.colorMode == "rgb" ? "colour" : "white" }
     var status: String {
         if count == 0 { return "No lights" }
         if !on { return "Off" }
         if lead.effect == "music" { return "Music" }
+        if isScene { return lead.effect }
         return (onCount == count ? "" : "\(onCount) on · ") + "\(percent)%"
     }
 }
