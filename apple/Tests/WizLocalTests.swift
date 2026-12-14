@@ -15,7 +15,7 @@ final class WizLocalTests: XCTestCase {
     }
 
     func testParamsTranslation() {
-        XCTAssertEqual(WizLocal.params(["state": "OFF"], curBrightness: 200).map { $0.0 }, ["state"])
+        XCTAssertEqual(WizLocal.params(["state": "OFF"], curBrightness: 200)?.map { $0.0 }, ["state"])
         let color = WizLocal.params(["color": ["r": 10, "g": 20, "b": 30]], curBrightness: 255)
         XCTAssertEqual(color?.map { $0.0 }, ["state", "r", "g", "b", "dimming"])
         // scenes/music are not translated here — they go through Frame
