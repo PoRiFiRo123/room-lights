@@ -13,6 +13,7 @@ struct ControlSheet: View {
     @State private var editingBulb: Bulb?
     @State private var editingGroup: LightGroup?
     @State private var blinkNote: String?
+    @State private var scenePulse = false
 
     private let swatches: [RGB] = [RGB(r: 255, g: 69, b: 58), RGB(r: 255, g: 159, b: 10), RGB(r: 255, g: 214, b: 10), RGB(r: 48, g: 209, b: 88),
                                    RGB(r: 100, g: 210, b: 255), RGB(r: 10, g: 132, b: 255), RGB(r: 191, g: 90, b: 242), RGB(r: 255, g: 55, b: 95)]
@@ -202,7 +203,8 @@ struct ControlSheet: View {
                     Button { store.send(target, ["state": "ON", "effect": sc.name]) } label: {
                         HStack(spacing: 9) {
                             Circle().fill(Color(rgb: sc.color)).frame(width: 16, height: 16)
-                                .shadow(color: Color(rgb: sc.color).opacity(0.7), radius: 5)
+                                .shadow(color: Color(rgb: sc.color).opacity(on ? 0.95 : 0.6), radius: on && scenePulse ? 12 : 5)
+                                .animation(on ? .easeInOut(duration: 1.1).repeatForever(autoreverses: true) : .default, value: scenePulse)
                             Text(sc.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                             Spacer(minLength: 0)
                         }
@@ -216,6 +218,7 @@ struct ControlSheet: View {
             Text("Dynamic scenes run on the bulb. Brightness still works.")
                 .font(.footnote).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
         }
+        .onAppear { scenePulse = true }
     }
 
     // MARK: music

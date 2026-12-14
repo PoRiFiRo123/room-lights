@@ -11,6 +11,7 @@
 #   lights send "<bytes>"   broadcast captured bytes (from lights sniff) to test them on the bulb
 #   lights wizkey "<link>"   save the WiZ signing key from the WiZ app's local-integration export
 #   lights start    run the Lights server on Frame now and on every boot (what the apps connect to, port 8090)
+#   lights homeassistant  set up Home Assistant + Mosquitto so Siri (Apple Home) and Gemini (Google Home) can control the bulbs
 #   lights update   get the newest version of this command
 set -uo pipefail
 
@@ -120,11 +121,62 @@ cmd_wizkey() {
   sudo systemctl restart roomlights 2>/dev/null && ok "Lights server restarted with the key"
 }
 
+cmd_homeassistant() {
+  ensure_repo
+  # 1) Mosquitto: the little message bus Home Assistant and our bridge talk over, on localhost only.
+  if ! systemctl is-active --quiet mosquitto 2>/dev/null; then
+    say "Installing Mosquitto (the local message broker)"
+    sudo apt-get update -qq && sudo apt-get install -y -qq mosquitto || { bad "Couldn't install Mosquitto."; exit 1; }
+    printf 'listener 1883 127.0.0.1\nallow_anonymous true\n' | sudo tee /etc/mosquitto/conf.d/roomlights.conf >/dev/null
+    sudo systemctl enable --now mosquitto >/dev/null 2>&1
+    sudo systemctl restart mosquitto
+  fi
+  ok "Mosquitto is running on localhost:1883"
+
+  # 2) Turn MQTT on in our config so the bridge publishes the bulbs for Home Assistant to find.
+  cd "$HOME_DIR"
+  .venv/bin/python - <<'PY'
+import yaml
+c = yaml.safe_load(open("config.yaml")) or {}
+m = c.setdefault("mqtt", {}); m["enabled"] = True; m.setdefault("host", "localhost"); m.setdefault("port", 1883)
+yaml.safe_dump(c, open("config.yaml", "w"), sort_keys=False)
+PY
+  sudo systemctl restart roomlights 2>/dev/null || true
+  ok "Lights now publishes your bulbs to Home Assistant (scenes included)"
+
+  # 3) Home Assistant itself (Docker). It's heavy on a Pi but a Pi 4 handles it.
+  if command -v docker >/dev/null; then
+    if docker ps -a --format '{{.Names}}' | grep -q '^homeassistant$'; then
+      ok "Home Assistant container already exists (docker start homeassistant if it's stopped)"
+    else
+      say "Starting Home Assistant (first run downloads ~1 GB, give it a few minutes)"
+      docker run -d --name homeassistant --restart unless-stopped --network host \
+        -v "$HOME/homeassistant:/config" -v /etc/localtime:/etc/localtime:ro \
+        ghcr.io/home-assistant/home-assistant:stable >/dev/null \
+        && ok "Home Assistant is starting" || bad "Couldn't start the Home Assistant container."
+    fi
+  else
+    bad "Docker isn't installed, so I can't auto-start Home Assistant."
+    echo "Install it with:  curl -fsSL https://get.docker.com | sudo sh   then run  lights homeassistant  again."
+  fi
+
+  local ip; ip=$(hostname -I | awk '{print $1}')
+  echo
+  echo "${B}Next, to finish Siri + Gemini:${N}"
+  echo "  1. Open Home Assistant:  ${B}http://$ip:8123${N}  (give it 2-3 min the first time) and make an account."
+  echo "  2. Settings > Devices & Services > Add Integration > ${B}MQTT${N}, broker ${B}localhost${N} port ${B}1883${N}."
+  echo "     Your bulbs appear on their own."
+  echo "  3. ${B}Siri:${N} Add Integration > ${B}HomeKit Bridge${N}, pick your lights. Then on the iPhone open the"
+  echo "     Home app, add accessory, and scan the code HA shows. Now: \"Hey Siri, turn on Nishit Room.\""
+  echo "  4. ${B}Gemini:${N} Settings > Home Assistant Cloud (free trial) > turn on Google Assistant, then link"
+  echo "     Home Assistant in the Google Home app. Now: \"Hey Google, turn on Nishit Room.\""
+}
+
 cmd_start() {
   ensure_repo
-  # web app on; MQTT off unless Mosquitto (Home Assistant) runs; no pretend bulbs in Add bulb (real WiZ bulbs now)
+  # web app on; MQTT on if a Mosquitto broker is running (system service or docker); real WiZ bulbs in Add bulb
   local mqtt=false
-  if command -v docker >/dev/null && docker ps 2>/dev/null | grep -q mosquitto; then mqtt=true; fi
+  if systemctl is-active --quiet mosquitto 2>/dev/null || (command -v docker >/dev/null && docker ps 2>/dev/null | grep -q mosquitto); then mqtt=true; fi
   .venv/bin/python - "$mqtt" <<'PY'
 import sys, yaml
 c = yaml.safe_load(open("config.yaml")) or {}
@@ -197,10 +249,11 @@ case "${1:-}" in
   app) cmd_app ;;
   bulb) cmd_bulb ;;
   start) cmd_start ;;
+  homeassistant|ha) cmd_homeassistant ;;
   scan) cmd_scan ;;
   sniff) cmd_sniff ;;
   send) shift; cmd_send "$@" ;;
   wizkey) shift; cmd_wizkey "$@" ;;
   update|"") install_self ;;
-  *) echo "Usage: lights app | lights bulb | lights scan | lights sniff | lights send "<bytes>" | lights start | lights update" ;;
+  *) echo "Usage: lights app | lights bulb | lights scan | lights sniff | lights send "<bytes>" | lights start | lights homeassistant | lights update" ;;
 esac

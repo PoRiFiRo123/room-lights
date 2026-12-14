@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.6 (Dec 2026)
+- 24 WiZ scenes (up from 12): added Wake up, True colors, Spring, Summer, Fall, Jungle, Mojito, Club, Deep dive, Plant growth, Halloween, Steampunk.
+- Livelier Scenes grid: the scene dots shimmer in their own colour and the active scene breathes (web, iPhone, Android; respects reduced-motion on web).
+- Siri & Gemini: `lights homeassistant` sets up Mosquitto + Home Assistant on Frame and turns on MQTT, so the bulbs (scenes included) flow into Home Assistant and from there to the Apple Home app (Siri) and Google Home (Gemini). The bridge already publishes full HA discovery; no app extension needed. `lights start` now keeps MQTT on when a system Mosquitto is running.
+
 ## 2.5 (Dec 2026)
 - Direct control at home (iPhone & Android): on the home Wi-Fi the apps talk to WiZ bulbs straight over UDP, so a single-bulb tap/slider works even when Frame is down, with less lag. They fetch the signing key + bulb IP from Frame (`/api/wiz-local`, SERVER_VERSION 5) and fall back to Frame automatically when the bulb can't be reached directly (e.g. on mobile data). Scenes, music, groups, schedules, away and remote still go through Frame. The web app is unchanged (browsers can't do UDP).
 - Signing is cross-checked against the bridge by a shared test vector (`test_wiz.py`, `WizLocalTests.swift`, `WizLocalTest.kt`).

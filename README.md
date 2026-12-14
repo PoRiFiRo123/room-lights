@@ -24,6 +24,8 @@ Bluetooth tools below are kept for bulbs that can be mapped.
 - **Tiles:** tap to switch on/off, press and hold for colour, brightness and scenes.
 - **Direct at home (iPhone & Android):** on the home Wi-Fi the apps control WiZ bulbs straight over the network, so they work even if Frame is off; away from home they go through Frame automatically.
 
+**Siri & Gemini:** run `lights homeassistant` on Frame once. It installs Mosquitto + Home Assistant and turns on MQTT, so every bulb (scenes and all) shows up in Home Assistant. From there, HA's **HomeKit Bridge** puts them in the Apple **Home app** for **Siri**, and HA's **Google Assistant** integration puts them in **Google Home** for **Gemini** — "Hey Siri / Hey Google, turn on Nishit Room". The command prints the exact linking steps.
+
 Every bulb also shows up in **Home Assistant** for scenes, schedules and voice.
 
 ```

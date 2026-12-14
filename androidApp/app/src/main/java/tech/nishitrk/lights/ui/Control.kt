@@ -53,6 +53,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -250,11 +256,14 @@ fun ControlPanel(store: Store, target: Target, onEditBulb: (Bulb) -> Unit, onEdi
           }
           "scenes" -> {
             val activeScene = if (s.on) s.lead.effect else ""
+            val pulse by rememberInfiniteTransition(label = "scene").animateFloat(
+              0.35f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "glow")
             Spacer(Modifier.height(16.dp))
             store.scenes.chunked(2).forEach { row ->
               Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { sc ->
                   val selected = activeScene == sc.name
+                  val dot = sc.color.color()
                   Row(
                     Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp))
                       .background(if (selected) T.tileOn else T.fill)
@@ -262,7 +271,14 @@ fun ControlPanel(store: Store, target: Target, onEditBulb: (Bulb) -> Unit, onEdi
                       .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                   ) {
-                    Box(Modifier.size(16.dp).clip(CircleShape).background(sc.color.color()))
+                    Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                      Box(Modifier.matchParentSize().drawBehind {
+                        val a = if (selected) pulse else 0.5f
+                        drawCircle(Brush.radialGradient(listOf(dot.copy(alpha = a), androidx.compose.ui.graphics.Color.Transparent),
+                          radius = size.minDimension / 2), radius = size.minDimension / 2)
+                      })
+                      Box(Modifier.size(16.dp).clip(CircleShape).background(dot))
+                    }
                     Spacer(Modifier.width(9.dp))
                     Text(sc.name, color = if (selected) Color.Black else T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                   }

@@ -251,12 +251,21 @@ svg.i.fill { fill: currentColor; stroke: none; }
 .eq i:nth-child(4) { animation-delay: -.15s } .eq i:nth-child(5) { animation-delay: -.45s } .eq i:nth-child(6) { animation-delay: -.75s }
 @keyframes eq { 50% { height: 100% } }
 .scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
-.scene { display: flex; align-items: center; gap: 9px; padding: 11px 12px; border-radius: 14px; font-size: 14px; font-weight: 600;
-  color: var(--text); background: var(--fill); text-align: left; min-width: 0; transition: background .25s, box-shadow .25s; }
-.scene i { width: 16px; height: 16px; border-radius: 50%; flex: none; background: rgb(var(--sc)); box-shadow: 0 0 10px rgba(var(--sc), .7); }
-.scene span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scene.on { background: var(--tile-on); color: var(--tile-on-text); box-shadow: var(--shadow-card); }
+.scene { position: relative; display: flex; align-items: center; gap: 9px; padding: 11px 12px; border-radius: 14px; font-size: 14px; font-weight: 600;
+  color: var(--text); background: var(--fill); text-align: left; min-width: 0; overflow: hidden; transition: background .25s, box-shadow .25s; }
+/* a faint wash of the scene's own colour, so the grid reads as colourful not grey */
+.scene::before { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, rgba(var(--sc), .16), rgba(var(--sc), 0) 62%); pointer-events: none; }
+.scene i { position: relative; width: 16px; height: 16px; border-radius: 50%; flex: none; background: rgb(var(--sc));
+  box-shadow: 0 0 10px rgba(var(--sc), .7); animation: scenePulse 2.6s ease-in-out infinite; }
+.scene:nth-child(2n) i { animation-delay: -1.3s; }
+.scene:nth-child(3n) i { animation-delay: -.7s; }
+.scene span { position: relative; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene.on { background: var(--tile-on); color: var(--tile-on-text); box-shadow: var(--shadow-card); animation: sceneBreathe 2.2s ease-in-out infinite; }
+.scene.on i { animation: scenePulse 1.1s ease-in-out infinite; }
 .scene:active { transform: scale(.97); }
+@keyframes scenePulse { 0%, 100% { box-shadow: 0 0 6px rgba(var(--sc), .5); } 50% { box-shadow: 0 0 14px rgba(var(--sc), .95); } }
+@keyframes sceneBreathe { 0%, 100% { box-shadow: 0 0 0 rgba(var(--sc), 0), var(--shadow-card); } 50% { box-shadow: 0 0 18px rgba(var(--sc), .55), var(--shadow-card); } }
+@media (prefers-reduced-motion: reduce) { .scene i, .scene.on, .scene.on i { animation: none; } }
 .switch.sm { width: 40px; height: 24px; }
 .switch.sm::after { width: 20px; height: 20px; }
 .switch.sm.on::after { transform: translateX(16px); }
