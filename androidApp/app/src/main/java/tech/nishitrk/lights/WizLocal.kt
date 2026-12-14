@@ -45,6 +45,13 @@ object WizLocal {
     } catch (_: Exception) { /* leave the old cache; we'll fall back to Frame */ }
   }
 
+  /** The key + address for a bulb we can drive directly, if we have them (used by music sync). */
+  fun directInfo(bulbId: String): Triple<String, Int, String>? {
+    val key = keyHex ?: return null
+    val addr = hosts[bulbId] ?: return null
+    return Triple(addr.first, addr.second, key)
+  }
+
   /** Try to apply [cmd] to one WiZ bulb directly. Returns true if handled on the LAN (skip Frame). */
   suspend fun handle(bulbId: String, curBrightness: Int, cmd: Map<String, Any?>): Boolean {
     if (cmd["effect"] != null) return false                        // scenes and music go through Frame

@@ -35,6 +35,7 @@ targets:
           NSAllowsArbitraryLoads: true
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: Lights talks to Frame, the Raspberry Pi that runs your bulbs, on your home Wi-Fi.
+        NSMicrophoneUsageDescription: Lights uses the microphone only while Music sync is on, to make the lights follow the beat.
         LightsReleaseRepo: PoRiFiRo123/room-lights
     settings:
       base:

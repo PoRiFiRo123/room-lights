@@ -238,7 +238,7 @@ struct ControlSheet: View {
                 Label(live ? "Stop music sync" : "Sync to music", systemImage: live ? "xmark" : "music.note").frame(maxWidth: .infinity)
             }
             .glassButton(prominent: !live).controlSize(.large)
-            Text("Colours follow what Frame hears. Every bulb here moves together.")
+            Text("Colours follow the beat — your phone's mic when the bulb's on your Wi-Fi, Frame's mic otherwise.")
                 .font(.footnote).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
         }.padding(.top, 12)
     }

@@ -29,6 +29,12 @@ actor WizLocal {
         hosts = Dictionary(uniqueKeysWithValues: info.bulbs.map { ($0.id, ($0.ip, $0.port)) })
     }
 
+    /// The key + address for a bulb we can drive directly, if we have them (used by music sync).
+    func directInfo(bulbId: String) -> (ip: String, port: Int, key: String)? {
+        guard let keyHex, let addr = hosts[bulbId] else { return nil }
+        return (addr.ip, addr.port, keyHex)
+    }
+
     /// Try to apply `cmd` to one WiZ bulb directly. Returns true if it was handled on the LAN (skip Frame).
     func handle(bulbId: String, curBrightness: Int, cmd: [String: Any]) async -> Bool {
         guard cmd["effect"] == nil,                       // scenes and music go through Frame

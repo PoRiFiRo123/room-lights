@@ -1,5 +1,10 @@
 package tech.nishitrk.lights.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -50,6 +55,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -89,6 +95,16 @@ fun ControlPanel(store: Store, target: Target, onEditBulb: (Bulb) -> Unit, onEdi
   var lastSend by remember { mutableLongStateOf(0L) }
   var note by remember { mutableStateOf<String?>(null) }
   val scope = rememberCoroutineScope()
+  val ctx = LocalContext.current
+  // Music sync uses the phone mic when the bulb is on the Wi-Fi; ask for it, then start either way (denied → Frame).
+  val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+    store.send(target, mapOf("state" to "ON", "effect" to "music"))
+  }
+  fun startMusic() {
+    if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+      store.send(target, mapOf("state" to "ON", "effect" to "music"))
+    } else micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+  }
   val tab = mode ?: s.mode
   val glow = (liveHS?.let { LightColor.hsv(it.first, it.second) } ?: LightColor.of(s.lead)).color()
 
@@ -270,9 +286,9 @@ fun ControlPanel(store: Store, target: Target, onEditBulb: (Bulb) -> Unit, onEdi
               }
               Spacer(Modifier.height(18.dp))
               GlassButton(if (live) "Stop music sync" else "Sync to music", Modifier.fillMaxWidth(), if (live) Icons.Rounded.Close else Icons.Rounded.MusicNote, prominent = !live) {
-                store.send(target, if (live) mapOf("effect" to "none") else mapOf("state" to "ON", "effect" to "music"))
+                if (live) store.send(target, mapOf("effect" to "none")) else startMusic()
               }
-              Text("Colours follow what Frame hears. Every bulb here moves together.", color = T.text2, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+              Text("Colours follow the beat — your phone's mic when the bulb's on your Wi-Fi, Frame's mic otherwise.", color = T.text2, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
             }
           }
         }

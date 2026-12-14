@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import tech.nishitrk.lights.logic.Bulb
 import tech.nishitrk.lights.logic.ControlResult
 import tech.nishitrk.lights.logic.Floor
+import kotlin.math.roundToInt
 import tech.nishitrk.lights.logic.House
 import tech.nishitrk.lights.logic.LightGroup
 import tech.nishitrk.lights.logic.LightState
@@ -95,7 +96,20 @@ class Store : ViewModel() {
     // One WiZ bulb → try straight over the Wi-Fi first (works even if Frame is down), else Frame.
     val direct = targetBulbs.singleOrNull()
     viewModelScope.launch {
-      if (direct != null && WizLocal.handle(direct.id, direct.state.brightness, cmd)) return@launch
+      if (direct != null) {
+        val eff = cmd["effect"] as? String
+        val briOnly = cmd["brightness"] != null && cmd["color"] == null && cmd["color_temp"] == null && eff == null && cmd["state"] == null
+        if (eff == "music") {
+          val info = WizLocal.directInfo(direct.id)
+          if (info != null && MusicSync.start(direct.id, info.first, info.second, info.third,
+              (direct.state.brightness / 2.55).roundToInt().coerceAtLeast(1))) return@launch   // phone mic drives it
+        }
+        if (MusicSync.isRunning() && MusicSync.bulbId == direct.id) {
+          if (briOnly) { MusicSync.setBrightness((((cmd["brightness"] as? Int) ?: direct.state.brightness) / 2.55).roundToInt().coerceAtLeast(1)); return@launch }
+          if (eff != "music") MusicSync.stop()      // a colour/white/off/scene change ends mic music
+        }
+        if (WizLocal.handle(direct.id, direct.state.brightness, cmd)) return@launch
+      }
       try {
         val target = mutableMapOf<String, Any?>("kind" to t.kind)
         t.id?.let { target["id"] = it }

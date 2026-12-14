@@ -20,6 +20,7 @@ final class Store {
     var holdUntil = Date.distantPast
     private var timer: Task<Void, Never>?
     private var saveTask: Task<Void, Never>?
+    private let music = MusicSync()   // phone-mic music when a bulb is reachable directly on the Wi-Fi
 
     var bulbs: [Bulb] { status?.bulbs ?? [] }
     var groups: [LightGroup] { status?.groups ?? [] }
@@ -92,7 +93,20 @@ final class Store {
             status = st
         }
         Task {
-            if let d = direct, await WizLocal.shared.handle(bulbId: d.id, curBrightness: d.bri, cmd: cmd) { return }
+            if let d = direct {
+                let eff = cmd["effect"] as? String
+                let briOnly = cmd["brightness"] != nil && cmd["color"] == nil && cmd["color_temp"] == nil && eff == nil && cmd["state"] == nil
+                if eff == "music", let info = await WizLocal.shared.directInfo(bulbId: d.id),
+                   await music.start(bulbId: d.id, ip: info.ip, port: info.port, keyHex: info.key,
+                                     pct: max(1, Int((Double(d.bri) / 2.55).rounded()))) {
+                    return                                   // phone mic now drives this bulb
+                }
+                if music.bulbId == d.id {
+                    if briOnly { music.setBrightness(max(1, Int((Double((cmd["brightness"] as? Int) ?? d.bri) / 2.55).rounded()))); return }
+                    if eff != "music" { music.stop() }       // a colour/white/off/scene change ends mic music
+                }
+                if await WizLocal.shared.handle(bulbId: d.id, curBrightness: d.bri, cmd: cmd) { return }
+            }
             do {
                 let r = try await API.shared.control(t, cmd)
                 if Date() >= holdUntil, var st = status { st.bulbs = r.bulbs; status = st }

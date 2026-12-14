@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- only while Music sync is on, to make the lights follow the beat -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
   <uses-feature android:glEsVersion="0x00020000" android:required="true" />
   <application
     android:label="Lights"
