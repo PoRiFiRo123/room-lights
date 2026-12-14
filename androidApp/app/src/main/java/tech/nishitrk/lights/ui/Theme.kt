@@ -6,6 +6,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -159,6 +161,10 @@ fun groupIcon(name: String?): ImageVector = when (name) {
 
 fun Modifier.tap(onClick: () -> Unit): Modifier = this.clickable(interactionSource = null, indication = null, onClick = onClick)
 
+/** Tap runs [onTap]; press and hold runs [onLongPress]. No ripple, to match [tap]. */
+fun Modifier.tapHold(onTap: () -> Unit, onLongPress: () -> Unit): Modifier =
+  this.pointerInput(onTap, onLongPress) { detectTapGestures(onLongPress = { onLongPress() }, onTap = { onTap() }) }
+
 /** A round icon that glows in the light's colour when it's on. */
 @Composable
 fun GlowIcon(icon: ImageVector, on: Boolean, color: Color, size: Dp = 38.dp, modifier: Modifier = Modifier) {
@@ -172,7 +178,7 @@ fun GlowIcon(icon: ImageVector, on: Boolean, color: Color, size: Dp = 38.dp, mod
   ) { Icon(icon, null, tint = if (on) Color.Black.copy(alpha = 0.8f) else T.text2, modifier = Modifier.size(size * 0.5f)) }
 }
 
-/** Apple Home style tile: tap the icon to switch, the rest to open the controls. */
+/** Apple Home style tile: tap to switch on/off, press and hold to open the colour/brightness/scenes controls. */
 @Composable
 fun LightTile(title: String, icon: ImageVector, bulbs: List<Bulb>, onToggle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier, status: String? = null, floating: Boolean = false) {
   val s = Summary(bulbs)
@@ -186,10 +192,10 @@ fun LightTile(title: String, icon: ImageVector, bulbs: List<Bulb>, onToggle: () 
     else -> Modifier.clip(shape)
   }
   Row(
-    modifier.defaultMinSize(minHeight = 74.dp).then(surface).background(bg).tap(onOpen).padding(14.dp),
+    modifier.defaultMinSize(minHeight = 74.dp).then(surface).background(bg).tapHold(onTap = onToggle, onLongPress = onOpen).padding(14.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    GlowIcon(icon, s.on, c, modifier = Modifier.tap(onToggle))
+    GlowIcon(icon, s.on, c)
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
       Text(title, color = if (s.on) Color.Black else T.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

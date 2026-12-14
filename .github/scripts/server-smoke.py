@@ -114,6 +114,9 @@ try:
     call("DELETE", f"/api/schedules/{s1['id']}")
     call("DELETE", "/api/schedules/nope", expect=404)
 
+    wl = call("GET", "/api/wiz-local")
+    check("key" in wl and isinstance(wl.get("bulbs"), list), "wiz-local: shape")
+
     sc = call("POST", "/api/scan", {})
     check(len(sc.get("devices", [])) == 3, "scan: demo devices")
     call("POST", "/api/identify", {"address": "DE:AD:BE:EF:00:01"})

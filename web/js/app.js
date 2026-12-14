@@ -227,18 +227,32 @@ function tileHTML({ kind, id, title, sub, icon: ic, bulbs, key }) {
     <div class="ico" data-toggle="1">${icon(ic || "bulb")}</div><div class="tx"><div class="t">${esc(title)}</div><div class="s">${esc(status)}</div></div>
     ${warn ? `<span class="warn" title="not reachable"></span>` : ""}</button>`;
 }
+// Tap = run onTap; press and hold (~500ms) = run onHold. A drag/scroll cancels the hold.
+function attachTapHold(el, onTap, onHold) {
+  let timer = null, held = false, sx = 0, sy = 0;
+  const clear = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  el.addEventListener("pointerdown", e => {
+    held = false; sx = e.clientX; sy = e.clientY;
+    timer = setTimeout(() => { held = true; clear(); onHold(); }, 500);
+  });
+  el.addEventListener("pointermove", e => { if (timer && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) clear(); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(ev => el.addEventListener(ev, clear));
+  el.addEventListener("click", () => { if (held) { held = false; return; } onTap(); });
+}
+
 function wireTiles(root) {
   $$(".tile[data-kind]", root).forEach(t => {
-    const kind = t.dataset.kind, id = t.dataset.id;
-    t.onclick = e => {
-      const target = { kind, id: id || null };
-      const bulbs = app.bulbsFor(target);
-      if (kind === "all") { haptic(); return app.send(target, { state: summary(bulbs).state === "ON" ? "OFF" : "ON" }); }
-      if (e.target.closest("[data-toggle]")) { haptic(); return app.send(target, { state: summary(bulbs).state === "ON" ? "OFF" : "ON" }); }
+    const kind = t.dataset.kind, id = t.dataset.id || null;
+    const target = { kind, id };
+    const toggle = () => { haptic(); app.send(target, { state: summary(app.bulbsFor(target)).state === "ON" ? "OFF" : "ON" }); };
+    const openMenu = () => {
       if (kind === "bulb") openBulb(id);
       else if (kind === "space") openSpace(id);
       else if (kind === "group") openGroup(S.status.groups.find(g => g.id === id));
+      else toggle();
     };
+    if (kind === "all") { t.onclick = toggle; return; }
+    attachTapHold(t, toggle, openMenu);   // tap toggles, long-press opens colour/brightness/scenes
   });
 }
 
@@ -308,10 +322,9 @@ function renderGroups() {
         <div class="dots">${bs.slice(0, 6).map(b => `<i style="background:${b.state.state === "ON" ? css(colourOf(b.state)) : ""}"></i>`).join("")}</div></div>
       <div><div class="gname">${esc(g.name)}</div><div class="gmeta">${bs.length} bulbs · ${on ? (s.effect && s.effect !== "none" ? (s.effect === "music" ? "Music" : s.effect) : Math.round(s.brightness / 2.55) + "%") : "Off"}</div></div></button>`;
   }).join("")}</div>`;
-  $$("[data-g]").forEach(c => c.onclick = e => {
-    const g = gs.find(x => x.id === c.dataset.g);
-    if (e.target.closest("[data-gtoggle]")) { haptic(); const t = { kind: "group", id: g.id }; return app.send(t, { state: summary(app.bulbsFor(t)).state === "ON" ? "OFF" : "ON" }); }
-    openGroup(g);
+  $$("[data-g]").forEach(c => {
+    const g = gs.find(x => x.id === c.dataset.g), t = { kind: "group", id: g.id };
+    attachTapHold(c, () => { haptic(); app.send(t, { state: summary(app.bulbsFor(t)).state === "ON" ? "OFF" : "ON" }); }, () => openGroup(g));
   });
 }
 

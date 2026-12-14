@@ -61,6 +61,7 @@ class Store : ViewModel() {
     try {
       val st: Status = Api.get("/api/status")
       error = null; signedOut = false
+      WizLocal.maybeRefresh(st.server)
       if (System.currentTimeMillis() >= holdUntil) status = st
       if ((st.houseRev != house.rev || !houseLoaded) && !dirty && !saving) {
         house = Api.get("/api/house"); houseLoaded = true
@@ -86,11 +87,15 @@ class Store : ViewModel() {
 
   /** Optimistic: change the local copy first, the Pi catches up. */
   fun send(t: Target, cmd: Map<String, Any?>) {
-    val ids = bulbsFor(t).map { it.id }.toSet()
+    val targetBulbs = bulbsFor(t)
+    val ids = targetBulbs.map { it.id }.toSet()
     status?.let { st ->
       status = st.copy(bulbs = st.bulbs.map { b -> if (b.id in ids) b.copy(state = apply(b.state, cmd)) else b })
     }
+    // One WiZ bulb → try straight over the Wi-Fi first (works even if Frame is down), else Frame.
+    val direct = targetBulbs.singleOrNull()
     viewModelScope.launch {
+      if (direct != null && WizLocal.handle(direct.id, direct.state.brightness, cmd)) return@launch
       try {
         val target = mutableMapOf<String, Any?>("kind" to t.kind)
         t.id?.let { target["id"] = it }

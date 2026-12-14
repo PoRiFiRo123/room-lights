@@ -37,6 +37,11 @@ def set_signing_key(hex_key):
     _signing_key = bytes.fromhex(hex_key.strip()) if hex_key else None
 
 
+def signing_key_hex():
+    """The home signing key as hex, for handing to the native apps (direct LAN control). None if unset."""
+    return _signing_key.hex() if _signing_key else None
+
+
 def load_key(data_dir):
     """Read data/wiz.json (written by wiz_key.py). Returns True if a key was loaded."""
     p = Path(data_dir) / KEY_FILE

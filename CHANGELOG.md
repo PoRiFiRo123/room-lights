@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5 (Dec 2026)
+- Direct control at home (iPhone & Android): on the home Wi-Fi the apps talk to WiZ bulbs straight over UDP, so a single-bulb tap/slider works even when Frame is down, with less lag. They fetch the signing key + bulb IP from Frame (`/api/wiz-local`, SERVER_VERSION 5) and fall back to Frame automatically when the bulb can't be reached directly (e.g. on mobile data). Scenes, music, groups, schedules, away and remote still go through Frame. The web app is unchanged (browsers can't do UDP).
+- Signing is cross-checked against the bridge by a shared test vector (`test_wiz.py`, `WizLocalTests.swift`, `WizLocalTest.kt`).
+- Lights & Groups tiles: **tap toggles on/off, press and hold opens** the colour/brightness/scenes controls (web, iPhone, Android).
+
 ## 2.4 (Dec 2026)
 - Schedules: turn any light, group or room on or off at a time on chosen days (with a scene and brightness). Settings › Schedules & Away. The bridge fires them every minute. On web, Android and iPhone.
 - Away mode: while you're out, the bridge turns lights on and off at random within a time window so the place looks lived-in, then switches them off at the end.

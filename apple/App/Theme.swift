@@ -133,7 +133,7 @@ struct GlowIcon: View {
     }
 }
 
-/// An Apple Home style tile: tap the icon to switch, tap the rest to open the controls.
+/// An Apple Home style tile: tap to switch on/off, press and hold to open the colour/brightness/scenes controls.
 struct LightTile: View {
     var title: String
     var symbol: String
@@ -147,8 +147,7 @@ struct LightTile: View {
         let s = Summary(bulbs)
         let c = Color(rgb: LightColor.of(s.lead))
         HStack(spacing: 12) {
-            Button(action: onToggle) { GlowIcon(symbol: symbol, on: s.on, color: c) }.buttonStyle(.plain)
-                .accessibilityLabel(s.on ? "Turn \(title) off" : "Turn \(title) on")
+            GlowIcon(symbol: symbol, on: s.on, color: c)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
                 Text(status ?? s.status).font(.system(size: 13)).foregroundStyle(s.on ? Color.black.opacity(0.55) : Theme.text2)
@@ -161,7 +160,10 @@ struct LightTile: View {
         .frame(minHeight: 74)
         .modifier(TileSurface(on: s.on, floating: floating))
         .contentShape(RoundedRectangle(cornerRadius: 22))
-        .onTapGesture(perform: onOpen)
+        .onTapGesture(perform: onToggle)
+        .onLongPressGesture(minimumDuration: 0.4, perform: onOpen)
+        .accessibilityLabel(s.on ? "Turn \(title) off" : "Turn \(title) on")
+        .accessibilityHint("Press and hold to open controls")
         .sensoryFeedback(.selection, trigger: s.on)
     }
 }

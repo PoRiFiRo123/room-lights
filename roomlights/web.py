@@ -24,8 +24,8 @@ from .schedules import Invalid as SchedInvalid
 log = logging.getLogger("roomlights.web")
 DEMO_PREFIX = "DE:AD:BE:EF:00:"
 # Bump when an app needs something new from the Pi; apps hide features a Pi too old to have.
-# 3: /api/status lists the WiZ scenes.  4: schedules and away mode.
-SERVER_VERSION = 4
+# 3: /api/status lists the WiZ scenes.  4: schedules and away mode.  5: /api/wiz-local (direct LAN control).
+SERVER_VERSION = 5
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -79,6 +79,7 @@ class WebApp:
         r.add_patch("/api/schedules/{id}", self.edit_schedule)
         r.add_delete("/api/schedules/{id}", self.delete_schedule)
         r.add_put("/api/away", self.set_away)
+        r.add_get("/api/wiz-local", self.wiz_local)
         r.add_get("/sw.js", self.service_worker)
         r.add_static("/static", self.static)
 
@@ -224,6 +225,17 @@ class WebApp:
 
     async def set_away(self, request):
         return _json(self.bridge.sched.set_away(await _body(request)))
+
+    async def wiz_local(self, _request):
+        """Lets the native apps control WiZ bulbs directly on the home Wi-Fi: the home signing key and
+        each WiZ bulb's current LAN address. Behind the same auth as everything else. The apps try this
+        path first at home and fall back to Frame when the bulb can't be reached directly."""
+        bulbs = []
+        for b in self.bridge.bulbs.values():
+            d = b.driver
+            if isinstance(d, wiz_mod.WizDriver) and d.host:
+                bulbs.append({"id": b.id, "mac": d.mac, "ip": d.host, "port": d.port})
+        return _json({"key": wiz_mod.signing_key_hex(), "bulbs": bulbs})
 
     # --- adding bulbs -----------------------------------------------------
     async def scan(self, request):

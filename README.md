@@ -21,6 +21,8 @@ Bluetooth tools below are kept for bulbs that can be mapped.
 - **Add bulb:** scan, tap one, it blinks, name it, pick its room. No code or config.
 - Colour wheel, whites from 2700K to 6500K, brightness, **WiZ scenes** (Ocean, Sunset, Party, Fireplace…), and **music sync** to what Frame hears.
 - **Schedules & Away** (Settings): switch lights on/off at a time on chosen days, and an away mode that lights rooms at random while you're out.
+- **Tiles:** tap to switch on/off, press and hold for colour, brightness and scenes.
+- **Direct at home (iPhone & Android):** on the home Wi-Fi the apps control WiZ bulbs straight over the network, so they work even if Frame is off; away from home they go through Frame automatically.
 
 Every bulb also shows up in **Home Assistant** for scenes, schedules and voice.
 

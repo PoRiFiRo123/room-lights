@@ -251,7 +251,7 @@ struct GroupsView: View {
         let cols = bs.filter { $0.state.isOn }.map { Color(rgb: LightColor.of($0.state)) }
         return VStack(alignment: .leading) {
             HStack(alignment: .top) {
-                Button { store.toggle(t) } label: { GlowIcon(symbol: GroupIcons.symbol(g.icon), on: s.on, color: cols.first ?? Theme.on) }.buttonStyle(.plain)
+                GlowIcon(symbol: GroupIcons.symbol(g.icon), on: s.on, color: cols.first ?? Theme.on)
                 Spacer()
                 HStack(spacing: 4) {
                     ForEach(bs.prefix(6)) { b in Circle().fill(b.state.isOn ? Color(rgb: LightColor.of(b.state)) : Theme.fill).frame(width: 10, height: 10) }
@@ -259,7 +259,7 @@ struct GroupsView: View {
             }
             Spacer(minLength: 34)
             Text(g.name).font(.headline)
-            Text("\(bs.count) bulbs · \(s.on ? (s.lead.effect == "music" ? "Music" : "\(s.percent)%") : "Off")").font(.subheadline).foregroundStyle(Theme.text2)
+            Text("\(bs.count) bulbs · \(s.on ? (s.isScene ? s.lead.effect : (s.lead.effect == "music" ? "Music" : "\(s.percent)%")) : "Off")").font(.subheadline).foregroundStyle(Theme.text2)
         }
         .padding(18)
         .frame(maxWidth: .infinity, minHeight: 160, alignment: .leading)
@@ -272,7 +272,8 @@ struct GroupsView: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 26))
-        .onTapGesture { control = t }
+        .onTapGesture { store.toggle(t) }
+        .onLongPressGesture(minimumDuration: 0.4) { control = t }
     }
 }
 

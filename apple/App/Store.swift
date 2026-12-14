@@ -45,6 +45,7 @@ final class Store {
         do {
             let st = try await API.shared.status()
             error = nil; signedOut = false
+            await WizLocal.shared.maybeRefresh(server: st.server)
             if Date() >= holdUntil { status = st }
             if (st.houseRev != house.rev || !houseLoaded) && !dirty && !saving {
                 house = try await API.shared.house()
@@ -74,7 +75,10 @@ final class Store {
 
     /// Optimistic: change the local copy first, the Pi catches up.
     func send(_ t: Target, _ cmd: [String: Any]) {
-        let ids = Set(bulbs(for: t).map(\.id))
+        let targetBulbs = bulbs(for: t)
+        let ids = Set(targetBulbs.map(\.id))
+        // One WiZ bulb → try straight over the Wi-Fi first (works even if Frame is down), else Frame.
+        let direct: (id: String, bri: Int)? = targetBulbs.count == 1 ? (targetBulbs[0].id, targetBulbs[0].state.brightness) : nil
         if var st = status {
             for i in st.bulbs.indices where ids.contains(st.bulbs[i].id) {
                 var s = st.bulbs[i].state
@@ -88,6 +92,7 @@ final class Store {
             status = st
         }
         Task {
+            if let d = direct, await WizLocal.shared.handle(bulbId: d.id, curBrightness: d.bri, cmd: cmd) { return }
             do {
                 let r = try await API.shared.control(t, cmd)
                 if Date() >= holdUntil, var st = status { st.bulbs = r.bulbs; status = st }

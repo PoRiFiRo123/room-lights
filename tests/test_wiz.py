@@ -99,6 +99,20 @@ def test_encode_signed():
     assert json.loads(wiz.encode("getPilot", {}, key=bytes.fromhex(KEY))) == {"method": "getPilot", "params": {}}
 
 
+# Canonical cross-language vector: the Swift (WizLocalTests) and Kotlin (WizLocalTest) apps assert their
+# signer produces exactly this, so direct-LAN control signs identically to the bridge. Keep all three in step.
+VECTOR_KEY = "00112233445566778899aabbccddeeff"
+VECTOR_TS = 1700000000
+VECTOR_PARAMS = {"state": True, "r": 255, "g": 40, "b": 10, "dimming": 80}
+VECTOR_SIGNED = ('{"method":"setPilot","env":"pro","params":'
+                 '{"state":true,"r":255,"g":40,"b":10,"dimming":80,"sigTs":1700000000},'
+                 '"hmac":"k5iLPyUweQsXtP2Qf228SSMtlVb5ROdJGBdZIl5I+nE="}')
+
+
+def test_signing_vector():
+    assert wiz.encode("setPilot", VECTOR_PARAMS, key=bytes.fromhex(VECTOR_KEY), ts=VECTOR_TS).decode() == VECTOR_SIGNED
+
+
 async def _signed():
     loop = asyncio.get_running_loop()
     transport, bulb = await loop.create_datagram_endpoint(lambda: FakeBulb(KEY), local_addr=("127.0.0.1", 0))

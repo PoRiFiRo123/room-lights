@@ -225,10 +225,10 @@ fun GroupsScreen(store: Store, open: (Sheet) -> Unit) {
             cols.getOrNull(0)?.let { drawCircle(Brush.radialGradient(listOf(it.copy(alpha = 0.55f), Color.Transparent), Offset(size.width * 0.2f, size.height * 0.25f), size.width), size.width, Offset(size.width * 0.2f, size.height * 0.25f)) }
             cols.getOrNull(1)?.let { drawCircle(Brush.radialGradient(listOf(it.copy(alpha = 0.5f), Color.Transparent), Offset(size.width * 0.85f, size.height * 0.8f), size.width), size.width, Offset(size.width * 0.85f, size.height * 0.8f)) }
           }
-          .tap { open(Sheet.Control(t)) }.padding(18.dp),
+          .tapHold(onTap = { store.toggle(t) }, onLongPress = { open(Sheet.Control(t)) }).padding(18.dp),
       ) {
         Row(verticalAlignment = Alignment.Top) {
-          GlowIcon(groupIcon(g.icon), s.on, cols.firstOrNull() ?: T.on, modifier = Modifier.tap { store.toggle(t) })
+          GlowIcon(groupIcon(g.icon), s.on, cols.firstOrNull() ?: T.on)
           Spacer(Modifier.weight(1f))
           Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             bs.take(6).forEach { b -> Box(Modifier.size(10.dp).clip(CircleShape).background(if (b.state.isOn) LightColor.of(b.state).color() else T.fill)) }
@@ -236,7 +236,7 @@ fun GroupsScreen(store: Store, open: (Sheet) -> Unit) {
         }
         Spacer(Modifier.height(34.dp))
         Text(g.name, color = T.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("${bs.size} bulbs · ${if (s.on) (if (s.lead.effect == "music") "Music" else "${s.percent}%") else "Off"}", color = T.text2, fontSize = 14.sp)
+        Text("${bs.size} bulbs · ${if (s.on) (if (s.isScene) s.lead.effect else if (s.lead.effect == "music") "Music" else "${s.percent}%") else "Off"}", color = T.text2, fontSize = 14.sp)
       }
     }
   }
