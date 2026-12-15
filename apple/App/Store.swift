@@ -44,9 +44,13 @@ final class Store {
     func refresh() async {
         guard !API.shared.host.isEmpty else { needsSetup = true; return }
         do {
-            let st = try await API.shared.status()
+            var st = try await API.shared.status()
             error = nil; signedOut = false
             await WizLocal.shared.maybeRefresh(server: st.server)
+            // Phone-mic music runs without Frame knowing; keep showing it as playing.
+            if let mid = music.bulbId, let i = st.bulbs.firstIndex(where: { $0.id == mid }) {
+                st.bulbs[i].state.state = "ON"; st.bulbs[i].state.effect = "music"
+            }
             if Date() >= holdUntil { status = st }
             if (st.houseRev != house.rev || !houseLoaded) && !dirty && !saving {
                 house = try await API.shared.house()
@@ -93,6 +97,7 @@ final class Store {
             status = st
         }
         Task {
+            var didDirect = false
             if let d = direct {
                 let eff = cmd["effect"] as? String
                 let briOnly = cmd["brightness"] != nil && cmd["color"] == nil && cmd["color_temp"] == nil && eff == nil && cmd["state"] == nil
@@ -105,12 +110,14 @@ final class Store {
                     if briOnly { music.setBrightness(max(1, Int((Double((cmd["brightness"] as? Int) ?? d.bri) / 2.55).rounded()))); return }
                     if eff != "music" { music.stop() }       // a colour/white/off/scene change ends mic music
                 }
-                if await WizLocal.shared.handle(bulbId: d.id, curBrightness: d.bri, cmd: cmd) { return }
+                didDirect = await WizLocal.shared.handle(bulbId: d.id, curBrightness: d.bri, cmd: cmd)
             }
+            // Always tell Frame too, even after a direct send, so its idea of the bulb matches. Otherwise the
+            // next refresh flips the button back, and Frame re-applies its old state after a reconnect.
             do {
                 let r = try await API.shared.control(t, cmd)
                 if Date() >= holdUntil, var st = status { st.bulbs = r.bulbs; status = st }
-            } catch { self.error = error.localizedDescription }
+            } catch { if !didDirect { self.error = error.localizedDescription } }   // direct worked: Frame being away is fine
         }
     }
 

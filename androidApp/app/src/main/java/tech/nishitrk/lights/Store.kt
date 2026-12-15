@@ -60,9 +60,13 @@ class Store : ViewModel() {
   suspend fun refresh() {
     if (Api.host.isBlank()) { needsSetup = true; return }
     try {
-      val st: Status = Api.get("/api/status")
+      var st: Status = Api.get("/api/status")
       error = null; signedOut = false
       WizLocal.maybeRefresh(st.server)
+      // Phone-mic music runs without Frame knowing; keep showing it as playing.
+      MusicSync.bulbId?.let { mid ->
+        st = st.copy(bulbs = st.bulbs.map { if (it.id == mid) it.copy(state = it.state.copy(state = "ON", effect = "music")) else it })
+      }
       if (System.currentTimeMillis() >= holdUntil) status = st
       if ((st.houseRev != house.rev || !houseLoaded) && !dirty && !saving) {
         house = Api.get("/api/house"); houseLoaded = true
@@ -96,6 +100,7 @@ class Store : ViewModel() {
     // One WiZ bulb → try straight over the Wi-Fi first (works even if Frame is down), else Frame.
     val direct = targetBulbs.singleOrNull()
     viewModelScope.launch {
+      var didDirect = false
       if (direct != null) {
         val eff = cmd["effect"] as? String
         val briOnly = cmd["brightness"] != null && cmd["color"] == null && cmd["color_temp"] == null && eff == null && cmd["state"] == null
@@ -108,14 +113,16 @@ class Store : ViewModel() {
           if (briOnly) { MusicSync.setBrightness((((cmd["brightness"] as? Int) ?: direct.state.brightness) / 2.55).roundToInt().coerceAtLeast(1)); return@launch }
           if (eff != "music") MusicSync.stop()      // a colour/white/off/scene change ends mic music
         }
-        if (WizLocal.handle(direct.id, direct.state.brightness, cmd)) return@launch
+        didDirect = WizLocal.handle(direct.id, direct.state.brightness, cmd)
       }
+      // Always tell Frame too, even after a direct send, so its idea of the bulb matches. Otherwise the
+      // next refresh flips the button back, and Frame re-applies its old state after a reconnect.
       try {
         val target = mutableMapOf<String, Any?>("kind" to t.kind)
         t.id?.let { target["id"] = it }
         val r: ControlResult = Api.call("POST", "/api/control", mapOf("target" to target, "cmd" to cmd))
         if (System.currentTimeMillis() >= holdUntil) status = status?.copy(bulbs = r.bulbs)
-      } catch (e: Exception) { error = e.message }
+      } catch (e: Exception) { if (!didDirect) error = e.message }   // direct worked: Frame being away is fine
     }
   }
 

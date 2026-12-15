@@ -249,10 +249,9 @@ function wireTiles(root) {
       if (kind === "bulb") openBulb(id);
       else if (kind === "space") openSpace(id);
       else if (kind === "group") openGroup(S.status.groups.find(g => g.id === id));
-      else toggle();
+      else openControl(app, { kind: "all", id: null, title: "Everything", icon: "power" });
     };
-    if (kind === "all") { t.onclick = toggle; return; }
-    attachTapHold(t, toggle, openMenu);   // tap toggles, long-press opens colour/brightness/scenes
+    attachTapHold(t, toggle, openMenu);   // tap toggles, long-press opens colour/brightness/scenes (all tiles, Home too)
   });
 }
 

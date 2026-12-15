@@ -22,7 +22,11 @@ final class MusicSync {
         analyzer = Analyzer()
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers, .allowBluetooth])
+            // Listen without turning the phone into "call mode": keep other apps' music playing (mixWithOthers),
+            // out of the main speaker not the earpiece (defaultToSpeaker), and Bluetooth speakers/AirPods in
+            // full-quality A2DP rather than the call profile. Default mode = no voice processing on playback.
+            try session.setCategory(.playAndRecord, mode: .default,
+                                    options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
             try session.setActive(true)
             let input = engine.inputNode
             let fmt = input.outputFormat(forBus: 0)

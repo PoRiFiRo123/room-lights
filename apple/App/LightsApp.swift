@@ -137,7 +137,7 @@ struct HomeView: View {
         let all = Target(kind: .all, id: nil, title: "Everything", icon: "power")
         let allOn = Summary(store.bulbs).on
         LightTile(title: allOn ? "Turn all off" : "Turn all on", symbol: "power", bulbs: store.bulbs, status: "\(store.bulbs.count) lights", floating: true,
-                  onToggle: { store.toggle(all) }, onOpen: { store.toggle(all) }).frame(width: 168)
+                  onToggle: { store.toggle(all) }, onOpen: { control = all }).frame(width: 168)
         ForEach(store.groups) { g in
             let t = Target(kind: .group, id: g.id, title: g.name, icon: GroupIcons.symbol(g.icon))
             LightTile(title: g.name, symbol: GroupIcons.symbol(g.icon), bulbs: store.bulbs(for: t), floating: true, onToggle: { store.toggle(t) }, onOpen: { control = t }).frame(width: 168)

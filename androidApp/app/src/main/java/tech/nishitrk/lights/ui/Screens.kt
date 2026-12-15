@@ -135,7 +135,7 @@ fun HomeScreen(store: Store, open: (Sheet) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
           val all = Target("all", null, "Everything", "power")
-          LightTile(if (Summary(store.bulbs).on) "Turn all off" else "Turn all on", groupIcon("power"), store.bulbs, { store.toggle(all) }, { store.toggle(all) },
+          LightTile(if (Summary(store.bulbs).on) "Turn all off" else "Turn all on", groupIcon("power"), store.bulbs, { store.toggle(all) }, { open(Sheet.Control(all)) },
             Modifier.width(168.dp), "${store.bulbs.size} lights", floating = true)
         }
         items(store.groups, key = { "g" + it.id }) { g ->
