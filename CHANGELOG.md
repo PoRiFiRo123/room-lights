@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.8 (Dec 2026)
+- **Siri scenes (iPhone):** "Hey Siri, Ocean in Lights", "Run Fireplace in Lights", "Stop the scene in Lights". App Intents in the app itself (no extension, no extra app slot), so all 24 scenes are also ready-made actions in the Shortcuts app, with an optional "Lights" choice (all, a group, a room or a bulb). They go through Frame, so they work wherever the app does. `apple/App/SiriIntents.swift`; `test_scenes.py` checks it lists every scene.
+- **Android:** long-press the Lights icon for Ocean, Sunset, Party and Fireplace (runs on all lights and opens the Scenes tab). Voice through Google Assistant needs a Play Store listing, so it's not possible for a side-loaded app. Web: no voice (browsers can't register with Siri).
+- `lights homeassistant` installs Docker itself when it's missing.
+
 ## 2.7 (Dec 2026)
 - **Scenes tab** (web, iPhone, Android): every scene as a big animated card in its own art style — rolling waves for Ocean and Deep dive, flickering flames for Fireplace/Cozy/Candlelight, sweeping beams for Party/Club, a setting sun for Sunset/Summer/Wake up, drifting leaves for Forest/Spring/Fall/Jungle, soft breathing glows for Relax/Romance/TV time, twinkling lights for Halloween/Christmas. Pick All lights, a group, a room or a bulb at the top, tap a card to run it; the playing scene is outlined. Each scene's style + second colour come from `roomlights/scenes.py` (`anim`, `accent`; `ANIMS`), drawn by `web/js/sceneart.js`, `SceneArt.swift`, `SceneArt.kt`.
 - Tabs are now Home · Lights · Scenes · Groups · Settings; the house plan (Build) moved to Settings › House plan.

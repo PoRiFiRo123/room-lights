@@ -113,8 +113,10 @@ class MainActivity : ComponentActivity() {
     // CI screenshots: --es demoHost http://10.0.2.2:8090 --es tab build
     intent.getStringExtra("demoHost")?.let { Api.demoHost = it }
     val prefs = getSharedPreferences("lights", MODE_PRIVATE)
-    val startTab = intent.getStringExtra("tab") ?: prefs.getString("tab", "home") ?: "home"
+    val shortcutScene = intent.getStringExtra("scene")
+    val startTab = intent.getStringExtra("tab") ?: (if (shortcutScene != null) "scenes" else null) ?: prefs.getString("tab", "home") ?: "home"
     store.start()
+    shortcutScene?.let { runScene(it) }
     setContent {
       val dark = when (Look.theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
       val accent = Look.hex
@@ -125,6 +127,17 @@ class MainActivity : ComponentActivity() {
         App(store, startTab) { prefs.edit { putString("tab", it) } }
       }
     }
+  }
+
+  /** A launcher shortcut (long-press the icon) or a recent scene: run it on all lights. */
+  override fun onNewIntent(intent: android.content.Intent) {
+    super.onNewIntent(intent)
+    intent.getStringExtra("scene")?.let { runScene(it) }
+  }
+
+  private fun runScene(name: String) {
+    store.send(Target("all", null, "All lights"), mapOf("state" to "ON", "effect" to name))
+    android.widget.Toast.makeText(this, "$name is on", android.widget.Toast.LENGTH_SHORT).show()
   }
 
   /** Status and navigation bar icons: light on dark, dark on light. */

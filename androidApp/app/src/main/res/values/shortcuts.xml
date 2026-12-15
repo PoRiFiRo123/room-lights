@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="scene_ocean">Ocean</string>
+  <string name="scene_sunset">Sunset</string>
+  <string name="scene_party">Party</string>
+  <string name="scene_fireplace">Fireplace</string>
+</resources>

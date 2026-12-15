@@ -197,6 +197,10 @@ struct ScenesView: View {
                             }
                         }
                     }
+                    if !store.scenes.isEmpty {
+                        Label("Say \u{201C}Hey Siri, Ocean in Lights\u{201D} to run a scene by voice.", systemImage: "mic.fill")
+                            .font(.footnote).foregroundStyle(Theme.text2).padding(.top, 6).padding(.horizontal, 4)
+                    }
                 }
                 .padding(.horizontal, 18).padding(.bottom, 30)
             }

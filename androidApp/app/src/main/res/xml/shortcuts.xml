@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the Lights icon: run a scene straight away (MainActivity reads the "scene" extra). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="scene_ocean" android:enabled="true" android:icon="@mipmap/ic_launcher"
+    android:shortcutShortLabel="@string/scene_ocean" android:shortcutLongLabel="@string/scene_ocean">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="tech.nishitrk.lights"
+      android:targetClass="tech.nishitrk.lights.MainActivity">
+      <extra android:name="scene" android:value="Ocean" />
+    </intent>
+  </shortcut>
+  <shortcut android:shortcutId="scene_sunset" android:enabled="true" android:icon="@mipmap/ic_launcher"
+    android:shortcutShortLabel="@string/scene_sunset" android:shortcutLongLabel="@string/scene_sunset">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="tech.nishitrk.lights"
+      android:targetClass="tech.nishitrk.lights.MainActivity">
+      <extra android:name="scene" android:value="Sunset" />
+    </intent>
+  </shortcut>
+  <shortcut android:shortcutId="scene_party" android:enabled="true" android:icon="@mipmap/ic_launcher"
+    android:shortcutShortLabel="@string/scene_party" android:shortcutLongLabel="@string/scene_party">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="tech.nishitrk.lights"
+      android:targetClass="tech.nishitrk.lights.MainActivity">
+      <extra android:name="scene" android:value="Party" />
+    </intent>
+  </shortcut>
+  <shortcut android:shortcutId="scene_fireplace" android:enabled="true" android:icon="@mipmap/ic_launcher"
+    android:shortcutShortLabel="@string/scene_fireplace" android:shortcutLongLabel="@string/scene_fireplace">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="tech.nishitrk.lights"
+      android:targetClass="tech.nishitrk.lights.MainActivity">
+      <extra android:name="scene" android:value="Fireplace" />
+    </intent>
+  </shortcut>
+</shortcuts>

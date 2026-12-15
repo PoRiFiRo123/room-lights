@@ -15,7 +15,7 @@ Bluetooth tools below are kept for bulbs that can be mapped.
 - **Home:** your house in 3D. Lights that are on glow and light up their rooms. Tap a bulb or a room to change it.
 - **Lights:** every bulb, room by room, as Apple Home-style tiles.
 - **Groups:** any bulbs, from any rooms. Change the group's colour and every bulb in it follows.
-- **Scenes:** every WiZ scene as an animated card (waves for Ocean, flames for Fireplace, beams for Party…). Pick the lights at the top, tap a card.
+- **Scenes:** every WiZ scene as an animated card (waves for Ocean, flames for Fireplace, beams for Party…). Pick the lights at the top, tap a card. On iPhone, by voice too: "Hey Siri, Ocean in Lights". On Android, long-press the app icon.
 - **House plan** (Settings): draw the house like building blocks. Add a room, then tap the yellow **+** on any wall to attach the
   next room, hall, stairs or balcony there (with a doorway through). Add doors and windows, set sizes in metres,
   stack floors, and put each bulb on a wall or the ceiling. Plan view to edit, 3D view to check.

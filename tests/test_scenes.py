@@ -23,3 +23,11 @@ def test_mock_scene_fallback():
     sc = scenes.by_name("Forest")
     asyncio.run(d.scene(sc.scene_id, sc.rgb, 80))
     assert d.color == sc.rgb and d.pct == 80
+
+
+def test_siri_knows_every_scene():
+    """apple/App/SiriIntents.swift has a SceneName case per scene, so Siri can say each one."""
+    import pathlib
+    swift = (pathlib.Path(__file__).parent.parent / "apple/App/SiriIntents.swift").read_text()
+    missing = [x["name"] for x in scenes.api() if f'"{x["name"]}"' not in swift]
+    assert not missing, f"add these to SceneName in SiriIntents.swift: {missing}"
