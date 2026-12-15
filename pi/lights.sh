@@ -145,12 +145,18 @@ PY
   ok "Lights now publishes your bulbs to Home Assistant (scenes included)"
 
   # 3) Home Assistant itself (Docker). It's heavy on a Pi but a Pi 4 handles it.
+  if ! command -v docker >/dev/null; then
+    say "Installing Docker (needed to run Home Assistant)"
+    curl -fsSL https://get.docker.com | sudo sh >/dev/null || bad "Couldn't install Docker."
+    sudo usermod -aG docker "$USER" 2>/dev/null || true
+  fi
   if command -v docker >/dev/null; then
-    if docker ps -a --format '{{.Names}}' | grep -q '^homeassistant$'; then
+    local docker="docker"; docker ps >/dev/null 2>&1 || docker="sudo docker"   # new group needs a fresh login
+    if $docker ps -a --format '{{.Names}}' | grep -q '^homeassistant$'; then
       ok "Home Assistant container already exists (docker start homeassistant if it's stopped)"
     else
       say "Starting Home Assistant (first run downloads ~1 GB, give it a few minutes)"
-      docker run -d --name homeassistant --restart unless-stopped --network host \
+      $docker run -d --name homeassistant --restart unless-stopped --network host \
         -v "$HOME/homeassistant:/config" -v /etc/localtime:/etc/localtime:ro \
         ghcr.io/home-assistant/home-assistant:stable >/dev/null \
         && ok "Home Assistant is starting" || bad "Couldn't start the Home Assistant container."
