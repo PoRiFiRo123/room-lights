@@ -169,6 +169,11 @@ struct AddBulbFlow: View {
                         }
                     } footer: { Text("Tap one. It blinks so you know it's the right bulb.") }
                 }
+                Section {
+                    NavigationLink { AddGoogleBulb(preselectSpace: preselectSpace) { dismiss() } } label: {
+                        SettingsLabel(title: "A light in Google Home", symbol: "link", color: Color(hex: "#4285F4"))
+                    }
+                } footer: { Text("For bulbs Frame can't reach, like Crompton.") }
             }
             .navigationTitle("Add a bulb").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -248,6 +253,141 @@ struct ConfirmBulb: View {
         Task {
             do { try await API.shared.fire("POST", "/api/bulbs", body); store.houseLoaded = false; await store.refresh(); onDone() }
             catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+
+/// A bulb only Google Home can reach (like Crompton): Frame sends Google sentences through Home Assistant.
+struct AddGoogleBulb: View {
+    @Environment(Store.self) private var store
+    var preselectSpace: String?
+    var onDone: () -> Void
+    @State private var googleName = ""
+    @State private var name = ""
+    @State private var space = ""
+    @State private var error: String?
+    @State private var adding = false
+
+    var body: some View {
+        Form {
+            if store.status?.google?.linked != true {
+                Section {
+                    Text("Link Google Home first. Frame reaches Google through Home Assistant on Frame and its Google Assistant SDK integration.")
+                        .foregroundStyle(Theme.text2)
+                    NavigationLink("Link Google Home") { GoogleLinkView() }
+                }
+            } else {
+                Section {
+                    TextField("Crompton bulb", text: $googleName).textInputAutocapitalization(.never).autocorrectionDisabled()
+                } header: { Text("Its name in Google Home") } footer: { Text("Exactly as the Google Home app shows it.") }
+                Section("Name here (optional)") { TextField("Same as in Google Home", text: $name) }
+                Section("Room") {
+                    Picker("Room", selection: $space) {
+                        Text("Decide later").tag("")
+                        ForEach(store.sortedFloors) { f in
+                            ForEach(f.spaces.filter { $0.kind != "stairs" }) { s in
+                                Text(store.house.floors.count > 1 ? "\(s.name) · \(f.name)" : s.name).tag(s.id)
+                            }
+                        }
+                    }.pickerStyle(.inline).labelsHidden()
+                }
+                Section { Text("On, off, brightness, colour and white work. No scenes or music sync.").font(.footnote).foregroundStyle(Theme.text2) }
+                if let error { Section { Text(error).foregroundStyle(.red) } }
+            }
+        }
+        .navigationTitle("Google Home light")
+        .toolbar {
+            if store.status?.google?.linked == true {
+                ToolbarItem(placement: .confirmationAction) { Button("Add") { add() }.disabled(adding) }
+            }
+        }
+        .task { space = preselectSpace ?? "" }
+    }
+
+    private func add() {
+        let gn = googleName.trimmingCharacters(in: .whitespaces)
+        guard !gn.isEmpty else { error = "Type the light's name exactly as Google Home shows it."; return }
+        let nm = name.trimmingCharacters(in: .whitespaces)
+        adding = true
+        Task {
+            defer { adding = false }
+            do {
+                _ = try await API.shared.addGoogleBulb(googleName: gn, name: nm.isEmpty ? gn : nm, space: space.isEmpty ? nil : space)
+                store.houseLoaded = false; await store.refresh(); onDone()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// Settings › Google Home: where Home Assistant is, and its access token (web: openGoogle in js/app.js).
+struct GoogleLinkView: View {
+    @Environment(Store.self) private var store
+    @State private var link: GoogleLink?
+    @State private var url = "http://localhost:8123"
+    @State private var token = ""
+    @State private var busy = false
+    @State private var message: String?
+
+    var body: some View {
+        Form {
+            Section {
+                HStack {
+                    Text("Status")
+                    Spacer()
+                    Text(statusText).foregroundStyle(link?.ok == true ? Color.green : link?.linked == true ? Color.orange : Theme.text2)
+                        .multilineTextAlignment(.trailing)
+                }
+            } footer: {
+                Text("For lights Frame can't reach (like Crompton). Frame asks Home Assistant to tell Google, as if you'd said it.")
+            }
+            Section {
+                TextField("http://localhost:8123", text: $url).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+            } header: { Text("Home Assistant address") }
+            Section {
+                SecureField(link?.linked == true ? "Saved. Paste a new one to replace it" : "Paste the token", text: $token)
+            } header: { Text("Access token") } footer: {
+                Text("1. In Home Assistant: Add Integration › Google Assistant SDK.\n2. Your profile › Security › Long-lived access tokens › Create token.\n3. Paste it here.")
+            }
+            Section {
+                Button(link?.linked == true ? "Save and test" : "Link") { save() }.disabled(busy)
+                if link?.linked == true, link?.demo != true { Button("Unlink", role: .destructive) { unlink() }.disabled(busy) }
+            }
+            if let message { Section { Text(message).font(.footnote) } }
+        }
+        .navigationTitle("Google Home")
+        .task { await load() }
+    }
+
+    private var statusText: String {
+        guard let l = link else { return "…" }
+        if l.demo == true { return "Demo: pretend link" }
+        if !l.linked { return "Not linked" }
+        return l.ok == true ? "Linked and working" : (l.error ?? "Linked, not checked")
+    }
+
+    private func load() async {
+        do { let l = try await API.shared.google(); link = l; if let u = l.url { url = u } }
+        catch { message = error.localizedDescription }
+    }
+    private func save() {
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                let l = try await API.shared.linkGoogle(url: url.trimmingCharacters(in: .whitespaces), token: token.trimmingCharacters(in: .whitespaces))
+                link = l; token = ""
+                message = l.ok == true ? "Google Home linked." : (l.error ?? "Saved, but the test failed.")
+                await store.refresh()
+            } catch { message = error.localizedDescription }
+        }
+    }
+    private func unlink() {
+        busy = true
+        Task {
+            defer { busy = false }
+            do { link = try await API.shared.unlinkGoogle(); message = "Unlinked."; await store.refresh() }
+            catch { message = error.localizedDescription }
         }
     }
 }

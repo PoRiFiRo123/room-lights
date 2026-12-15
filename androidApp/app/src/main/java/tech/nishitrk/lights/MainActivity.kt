@@ -33,6 +33,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apartment
 import tech.nishitrk.lights.ui.ScenesScreen
+import tech.nishitrk.lights.ui.AddGoogleBulb
+import tech.nishitrk.lights.ui.GoogleLinkScreen
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.rounded.Home
@@ -97,6 +99,8 @@ sealed class Sheet {
   data object Schedules : Sheet()
   data class EditSchedule(val schedule: Schedule?) : Sheet()
   data object Connect : Sheet()
+  data object Google : Sheet()
+  data class AddGoogle(val space: String? = null) : Sheet()
 }
 
 class MainActivity : ComponentActivity() {
@@ -193,7 +197,9 @@ fun App(store: Store, startTab: String, onTab: (String) -> Unit) {
           onEditGroup = { id -> sheet = Sheet.EditGroup(store.groups.firstOrNull { it.id == id }) })
         is Sheet.EditBulb -> BulbEditor(store, s.bulb) { sheet = null }
         is Sheet.EditGroup -> GroupEditor(store, s.group) { sheet = null }
-        is Sheet.AddBulb -> AddBulbFlow(store, s.space) { sheet = null }
+        is Sheet.AddBulb -> AddBulbFlow(store, s.space, onGoogle = { sheet = Sheet.AddGoogle(s.space) }) { sheet = null }
+        Sheet.Google -> GoogleLinkScreen(store)
+        is Sheet.AddGoogle -> AddGoogleBulb(store, s.space, onLink = { sheet = Sheet.Google }) { sheet = null }
         Sheet.Schedules -> SchedulesScreen(store, onEdit = { sheet = Sheet.EditSchedule(it) })
         is Sheet.EditSchedule -> ScheduleEditor(store, s.schedule) { sheet = Sheet.Schedules }
         Sheet.Connect -> ConnectScreen(store) { sheet = null }

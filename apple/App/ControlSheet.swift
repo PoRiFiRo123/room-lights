@@ -21,7 +21,9 @@ struct ControlSheet: View {
     var body: some View {
         let bulbs = store.bulbs(for: target)
         let s = Summary(bulbs)
-        let tab = mode ?? s.mode
+        let fx = bulbs.contains { $0.canEffects }   // Google bulbs: no scenes or music
+        let tab0 = mode ?? s.mode
+        let tab = fx || tab0 == "colour" || tab0 == "white" ? tab0 : "colour"
         let glow = Color(rgb: liveHue.map { LightColor.hsv($0.h, $0.s) } ?? LightColor.of(s.lead))
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -38,8 +40,13 @@ struct ControlSheet: View {
                 HStack(alignment: .top, spacing: 18) {
                     brightness(s, glow: glow)
                     VStack(spacing: 14) {
+                        if !fx {
+                            Text("Through Google Home: colours snap to the nearest named colour, and each change takes a second or two.")
+                                .font(.footnote).foregroundStyle(Theme.text2)
+                        }
                         Picker("Mode", selection: Binding(get: { tab }, set: { mode = $0 })) {
-                            Text("Colour").tag("colour"); Text("White").tag("white"); Text("Scenes").tag("scenes"); Text("Music").tag("music")
+                            Text("Colour").tag("colour"); Text("White").tag("white")
+                            if fx { Text("Scenes").tag("scenes"); Text("Music").tag("music") }
                         }.pickerStyle(.segmented)
                         switch tab {
                         case "colour": colourPane(s)

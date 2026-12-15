@@ -49,7 +49,7 @@ struct SettingsView: View {
                                 Image(systemName: "lightbulb").foregroundStyle(Theme.text2)
                                 VStack(alignment: .leading) {
                                     Text(b.name).foregroundStyle(Color.primary)
-                                    Text("\(b.room) · \(b.connected ? "connected" : "not reachable")\(b.driver == "mock" ? " · pretend" : "")")
+                                    Text("\(b.room) · \(b.connected ? "connected" : "not reachable")\(b.driver == "mock" ? " · pretend" : b.driver == "google" ? " · via Google" : "")")
                                         .font(.footnote).foregroundStyle(Theme.text2)
                                 }
                                 Spacer()
@@ -67,6 +67,9 @@ struct SettingsView: View {
                     }
                     NavigationLink { SchedulesView() } label: {
                         SettingsLabel(title: "Schedules & Away", symbol: "clock.fill", color: Color(hex: "#FF9500"))
+                    }
+                    NavigationLink { GoogleLinkView() } label: {
+                        SettingsLabel(title: "Google Home", symbol: "link", color: Color(hex: "#4285F4"))
                     }
                 }
                 Section("Frame") {

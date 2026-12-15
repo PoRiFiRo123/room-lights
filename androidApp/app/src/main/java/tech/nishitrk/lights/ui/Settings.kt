@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
@@ -96,7 +97,7 @@ fun SettingsScreen(store: Store, open: (Sheet) -> Unit, openBuild: () -> Unit = 
             Icon(Icons.Rounded.Lightbulb, null, tint = T.text2); Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
               Text(b.name, color = T.text)
-              Text("${b.room} · ${if (b.connected) "connected" else "not reachable"}${if (b.driver == "mock") " · pretend" else ""}", color = T.text2, fontSize = 13.sp)
+              Text("${b.room} · ${if (b.connected) "connected" else "not reachable"}${if (b.driver == "mock") " · pretend" else if (b.driver == "google") " · via Google" else ""}", color = T.text2, fontSize = 13.sp)
             }
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.text3)
           }
@@ -119,6 +120,15 @@ fun SettingsScreen(store: Store, open: (Sheet) -> Unit, openBuild: () -> Unit = 
           Column(Modifier.weight(1f)) {
             Text("Schedules & Away", color = T.text)
             Text(schedulesSummary(store), color = T.text2, fontSize = 13.sp)
+          }
+          Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.text3)
+        }
+        ListRow(onClick = { open(Sheet.Google) }) {
+          SettingsIcon(Icons.Rounded.Link, Color(0xFF4285F4)); Spacer(Modifier.width(12.dp))
+          Column(Modifier.weight(1f)) {
+            Text("Google Home", color = T.text)
+            Text(store.status?.google?.let { if (!it.linked) "For lights only Google can reach" else if (it.ok == false) "Linked, not working" else "Linked" }
+              ?: "For lights only Google can reach", color = T.text2, fontSize = 13.sp)
           }
           Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.text3)
         }

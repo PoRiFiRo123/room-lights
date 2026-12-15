@@ -212,7 +212,7 @@ fun ScenesScreen(store: Store, @Suppress("UNUSED_PARAMETER") open: (Sheet) -> Un
       val t = Target("space", s.id, s.name)
       if (store.bulbsFor(t).isNotEmpty()) add(t)
     }
-    if (store.bulbs.size > 1) store.bulbs.forEach { add(Target("bulb", it.id, it.name)) }
+    if (store.bulbs.size > 1) store.bulbs.filter { it.canEffects }.forEach { add(Target("bulb", it.id, it.name)) }
   }
   val key: (Target) -> String = { "${it.kind}:${it.id ?: ""}" }
   var targetKey by rememberSaveable { mutableStateOf("all:") }

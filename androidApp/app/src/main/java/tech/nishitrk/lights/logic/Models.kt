@@ -28,7 +28,14 @@ data class Bulb(
   val driver: String? = null,
   val connected: Boolean = false,
   val state: LightState,
-)
+  val effects: Boolean? = null,   // false: a Google bulb, no scenes or music
+) {
+  val canEffects: Boolean get() = effects != false
+}
+
+/** Settings › Google Home: Frame's link to Home Assistant, for bulbs only Google can reach. */
+@Serializable data class GoogleLink(val linked: Boolean = false, val url: String? = null, val ok: Boolean? = null,
+                                    val error: String? = null, val demo: Boolean? = null)
 
 @Serializable data class LightGroup(val id: String, val name: String, val icon: String? = null, val bulbs: List<String>)
 
@@ -78,6 +85,7 @@ data class Status(
   @SerialName("demo_scan") val demoScan: Boolean? = null,
   val demo: Boolean? = null,
   val who: String? = null,
+  val google: GoogleLink? = null,
 )
 
 @Serializable data class ControlResult(val updated: List<String> = emptyList(), val bulbs: List<Bulb> = emptyList())

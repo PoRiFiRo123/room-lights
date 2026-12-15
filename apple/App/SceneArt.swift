@@ -158,7 +158,7 @@ struct ScenesView: View {
                 if !store.bulbs(for: t).isEmpty { out.append(t) }
             }
         }
-        if store.bulbs.count > 1 { out += store.bulbs.map { Target(kind: .bulb, id: $0.id, title: $0.name) } }
+        if store.bulbs.count > 1 { out += store.bulbs.filter(\.canEffects).map { Target(kind: .bulb, id: $0.id, title: $0.name) } }
         return out
     }
 

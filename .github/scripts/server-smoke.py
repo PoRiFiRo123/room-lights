@@ -128,6 +128,19 @@ try:
     call("DELETE", f"/api/bulbs/{nb['id']}")
     house = call("GET", "/api/house")
     check(all(x["bulb"] != nb["id"] for x in house["fixtures"]), "delete bulb: fixture released")
+
+    # Google bulbs (demo: the link pretends, and the bridge log shows the sentences)
+    g = call("GET", "/api/google")
+    check(g.get("linked") is True and g.get("demo") is True, "google: demo link")
+    check(call("GET", "/api/status")["google"]["linked"] is True, "status: google link")
+    gb = call("POST", "/api/bulbs", {"google_name": "Crompton bulb", "name": "Crompton", "space": "hall"})
+    check(gb.get("driver") == "google" and gb.get("effects") is False, "google bulb: added")
+    call("POST", "/api/bulbs", {"google_name": "Crompton bulb"}, expect=400)
+    r = call("POST", "/api/control", {"target": {"kind": "bulb", "id": gb["id"]},
+                                      "cmd": {"state": "ON", "effect": "Ocean"}})
+    st = next(x for x in r["bulbs"] if x["id"] == gb["id"])["state"]
+    check(st["state"] == "ON" and st["effect"] == "none", "google bulb: scenes ignored, on works")
+    call("DELETE", f"/api/bulbs/{gb['id']}")
 finally:
     proc.terminate()
     out = proc.communicate(timeout=10)[0]

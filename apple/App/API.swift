@@ -101,6 +101,15 @@ final class API: @unchecked Sendable {
         let enc = try JSONSerialization.jsonObject(with: JSONEncoder().encode(house))
         return try await send("PUT", "/api/house", ["base_rev": baseRev, "house": enc])
     }
+    func google() async throws -> GoogleLink { try await get("/api/google") }
+    func linkGoogle(url: String, token: String) async throws -> GoogleLink { try await send("PUT", "/api/google", ["url": url, "token": token]) }
+    func unlinkGoogle() async throws -> GoogleLink { try await send("DELETE", "/api/google", [String: Any]()) }
+    func addGoogleBulb(googleName: String, name: String, space: String?) async throws -> Bulb {
+        var body: [String: Any] = ["google_name": googleName, "name": name]
+        if let space { body["space"] = space }
+        return try await send("POST", "/api/bulbs", body)
+    }
+
     func control(_ t: Target, _ cmd: [String: Any]) async throws -> ControlResult {
         var target: [String: Any] = ["kind": t.kind.rawValue]
         if let id = t.id { target["id"] = id }

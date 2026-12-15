@@ -111,7 +111,8 @@ fun ControlPanel(store: Store, target: Target, onEditBulb: (Bulb) -> Unit, onEdi
       store.send(target, mapOf("state" to "ON", "effect" to "music"))
     } else micLauncher.launch(Manifest.permission.RECORD_AUDIO)
   }
-  val tab = mode ?: s.mode
+  val fx = bulbs.any { it.canEffects }   // Google bulbs: no scenes or music
+  val tab = (mode ?: s.mode).let { if (fx || it == "colour" || it == "white") it else "colour" }
   val glow = (liveHS?.let { LightColor.hsv(it.first, it.second) } ?: LightColor.of(s.lead)).color()
 
   fun throttled(cmd: Map<String, Any?>, final: Boolean = false) {
@@ -165,7 +166,9 @@ fun ControlPanel(store: Store, target: Target, onEditBulb: (Bulb) -> Unit, onEdi
       }
       Spacer(Modifier.width(18.dp))
       Column(Modifier.weight(1f)) {
-        Segmented(listOf("colour" to "Colour", "white" to "White", "scenes" to "Scenes", "music" to "Music"), tab, { mode = it })
+        if (!fx) Text("Through Google Home: colours snap to the nearest named colour, and each change takes a second or two.",
+          color = T.text2, fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
+        Segmented(listOf("colour" to "Colour", "white" to "White") + (if (fx) listOf("scenes" to "Scenes", "music" to "Music") else emptyList()), tab, { mode = it })
         when (tab) {
           "colour" -> {
             val hs = liveHS ?: (if (s.lead.colorMode == "rgb" && s.lead.color != null) LightColor.toHS(s.lead.color) else 30.0 to 0.7)

@@ -34,7 +34,11 @@ function render(app) {
   if (!bulbs.length && target.kind === "bulb") { closeSheet(); return; }
   const s = summary(bulbs), on = s.state === "ON";
   const isScene = s.effect && s.effect !== "none" && s.effect !== "music";
-  const mode = current.mode || (s.effect === "music" ? "music" : isScene ? "scenes" : s.color_mode === "rgb" ? "colour" : "white");
+  // Google bulbs can't run scenes or music: hide those when every bulb here is one
+  const fx = bulbs.some(b => b.effects !== false);
+  const modes = fx ? ["colour", "white", "scenes", "music"] : ["colour", "white"];
+  let mode = current.mode || (s.effect === "music" ? "music" : isScene ? "scenes" : s.color_mode === "rgb" ? "colour" : "white");
+  if (!modes.includes(mode)) mode = "colour";
   const c = colourOf(s), pct = Math.round((s.brightness || 255) / 2.55);
   el.style.setProperty("--glow", `${c.r},${c.g},${c.b}`);
   const meta = target.kind === "bulb" ? esc(bulbs[0].room) + (bulbs[0].connected ? "" : " · not reachable")
@@ -84,7 +88,7 @@ function render(app) {
     </div>
     <div class="ctrl">
       <div class="vslider ${on ? "" : "off"}" id="vs"><div class="fill" style="height:${pct}%"></div><div class="pct">${on ? pct + "%" : "Off"}</div><div class="bulb">${icon("bulb")}</div></div>
-      <div><div class="seg">${["colour", "white", "scenes", "music"].map(m => `<button class="${m === mode ? "on" : ""}" data-mode="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join("")}</div>${pane}</div>
+      <div>${fx ? "" : `<div class="note" style="margin:0 0 12px">Through Google Home: colours snap to the nearest named colour, and each change takes a second or two.</div>`}<div class="seg">${modes.map(m => `<button class="${m === mode ? "on" : ""}" data-mode="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join("")}</div>${pane}</div>
     </div>${members}${extra}`;
 
   const send = throttle(cmd => app.send(target, cmd), 110);

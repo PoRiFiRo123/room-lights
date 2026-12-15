@@ -70,6 +70,7 @@ class Bulb:
     def to_api(self):
         return {"id": self.id, "name": self.name, "room": self.room,
                 "address": self.cfg.get("address"), "driver": self.cfg.get("driver", "mock"),
+                "effects": self.driver.supports_effects,   # false: no scenes or music (Google bulbs)
                 "connected": self.driver.connected, "state": self.state_payload()}
 
     async def identify(self):
@@ -106,8 +107,7 @@ class Bulb:
             "color_temp_kelvin": True,
             "min_kelvin": MIN_K,
             "max_kelvin": MAX_K,
-            "effect": True,
-            "effect_list": EFFECTS,
+            **({"effect": True, "effect_list": EFFECTS} if self.driver.supports_effects else {}),
             "device": {"identifiers": [f"roomlights_{self.id}"], "name": self.name,
                        "manufacturer": self.cfg.get("manufacturer", "Crompton"),
                        "model": self.cfg.get("model", "Immensa 9W Bluetooth (via Frame)")},
@@ -150,7 +150,7 @@ class Bulb:
         if "color_temp" in cmd:
             s["color_temp"] = int(clamp(int(cmd["color_temp"]), MIN_K, MAX_K))
             s["color_mode"] = "color_temp"
-        if cmd.get("effect") in EFFECTS:
+        if cmd.get("effect") in EFFECTS and (cmd["effect"] == "none" or self.driver.supports_effects):
             s["effect"] = cmd["effect"]
         elif "color" in cmd or "color_temp" in cmd:
             s["effect"] = "none"  # picking a colour ends music mode
@@ -291,6 +291,9 @@ class Bridge:
         self._away_next = 0.0     # next time away mode reshuffles which bulbs are on
         from roomlights import wiz as wiz_mod
         wiz_mod.load_key(self.data_dir)  # WiZ firmware that wants signed commands (wiz_key.py)
+        from roomlights import google as google_mod
+        google_mod.LINK.load(self.data_dir)   # Google bulbs: Home Assistant address + token
+        google_mod.LINK.demo = bool((cfg.get("web") or {}).get("demo"))
         self._analyzer = None
         self.loop = None
         self.client = None

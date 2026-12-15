@@ -14,6 +14,7 @@ from pathlib import Path
 
 from aiohttp import web
 
+from . import google as google_mod
 from . import scenes as scene_mod
 from . import wiz as wiz_mod
 from .drivers import MockDriver, make_driver
@@ -25,7 +26,8 @@ log = logging.getLogger("roomlights.web")
 DEMO_PREFIX = "DE:AD:BE:EF:00:"
 # Bump when an app needs something new from the Pi; apps hide features a Pi too old to have.
 # 3: /api/status lists the WiZ scenes.  4: schedules and away mode.  5: /api/wiz-local (direct LAN control).
-SERVER_VERSION = 5
+# 6: Google bulbs (/api/google, "google" in /api/status, POST /api/bulbs with a "google_name").
+SERVER_VERSION = 6
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -80,6 +82,9 @@ class WebApp:
         r.add_delete("/api/schedules/{id}", self.delete_schedule)
         r.add_put("/api/away", self.set_away)
         r.add_get("/api/wiz-local", self.wiz_local)
+        r.add_get("/api/google", self.get_google)
+        r.add_put("/api/google", self.put_google)
+        r.add_delete("/api/google", self.delete_google)
         r.add_get("/sw.js", self.service_worker)
         r.add_static("/static", self.static)
 
@@ -137,6 +142,7 @@ class WebApp:
                       "groups": b.house.groups,
                       "schedules": b.sched.schedules,
                       "away": b.sched.away,
+                      "google": google_mod.LINK.api(),
                       "house_rev": b.house.house["rev"],
                       "default_driver": b.defaults.get("driver", "mock"),
                       "profile_ready": bool(profile and not profile.missing()),
@@ -226,6 +232,29 @@ class WebApp:
     async def set_away(self, request):
         return _json(self.bridge.sched.set_away(await _body(request)))
 
+    # --- Google bulbs (through Home Assistant's Google Assistant SDK) ----------
+    async def get_google(self, _request):
+        link = google_mod.LINK
+        if link.linked and link.ok is None:
+            await link.check()
+        return _json(link.api())
+
+    async def put_google(self, request):
+        body = await _body(request)
+        link = google_mod.LINK
+        token = (body.get("token") or "").strip()
+        if not token and not link.token and not link.demo:
+            return _err("Paste a long-lived access token from Home Assistant (your profile > Security).")
+        link.save(body.get("url") or google_mod.DEFAULT_URL, token)
+        await link.check()
+        for b in self.bridge.bulbs.values():   # Google bulbs waiting for the link connect now
+            b.wake.set()
+        return _json(link.api())
+
+    async def delete_google(self, _request):
+        google_mod.LINK.forget()
+        return _json(google_mod.LINK.api())
+
     async def wiz_local(self, _request):
         """Lets the native apps control WiZ bulbs directly on the home Wi-Fi: the home signing key and
         each WiZ bulb's current LAN address. Behind the same auth as everything else. The apps try this
@@ -293,6 +322,8 @@ class WebApp:
                  "rssi": i.get("rssi"), "likely": True, "kind": "wifi"} for mac, i in found.items()]
 
     def _driver_for(self, address):
+        if address.startswith(google_mod.PREFIX):
+            return "google"
         if address.upper().startswith(DEMO_PREFIX) or self.cfg.get("demo"):
             return "mock"
         if wiz_mod.norm_mac(address) in self.wiz_seen:
@@ -336,13 +367,20 @@ class WebApp:
     async def add_bulb(self, request):
         body = await _body(request)
         address = (body.get("address") or "").strip()
+        gname = (body.get("google_name") or "").strip()
+        if gname:   # a Google bulb: no address, just its name in Google Home
+            address = google_mod.PREFIX + gname
         if not address:
             return _err("address missing")
         try:
             kind = self._driver_for(address)
+            extra = self._wiz_extra(address)
+            if kind == "google":
+                extra = {"google_name": address[len(google_mod.PREFIX):], "manufacturer": "Google Home",
+                         "model": "via Google Assistant"}
             bulb = self.bridge.add_bulb(wiz_mod.norm_mac(address) if kind == "wiz" else address,
-                                        body.get("name") or "Bulb", body.get("room") or "",
-                                        driver=kind, extra=self._wiz_extra(address))
+                                        body.get("name") or gname or "Bulb", body.get("room") or "",
+                                        driver=kind, extra=extra)
         except ValueError as e:
             return _err(str(e))
         space_id = body.get("space")

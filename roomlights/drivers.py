@@ -3,6 +3,7 @@
 mock      - a pretend bulb that draws its colour in the terminal (works today, no bulb)
 template  - a real Bluetooth LE bulb driven by a YAML profile (profiles/*.yaml)
 wiz       - a Philips WiZ Wi-Fi bulb, over the home network (roomlights/wiz.py)
+google    - a bulb only Google Home can reach, driven through Home Assistant (roomlights/google.py)
 """
 import asyncio
 import logging
@@ -18,6 +19,7 @@ log = logging.getLogger("roomlights.driver")
 class BaseDriver:
     has_brightness = False
     has_white = False
+    supports_effects = True   # scenes and music sync; Google bulbs can't
 
     def __init__(self, cfg):
         self.id = cfg["id"]
@@ -196,6 +198,9 @@ def make_driver(cfg, base_dir="."):
     if kind == "wiz":
         from .wiz import WizDriver
         return WizDriver(cfg)
+    if kind == "google":
+        from .google import GoogleDriver
+        return GoogleDriver(cfg)
     if kind == "template":
         path = Path(base_dir) / cfg.get("profile", "profiles/crompton-immensa.yaml")
         return TemplateDriver(cfg, Profile.load(path))

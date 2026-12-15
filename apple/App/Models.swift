@@ -23,6 +23,17 @@ struct Bulb: Codable, Identifiable, Equatable {
     var driver: String?
     var connected: Bool
     var state: LightState
+    var effects: Bool?      // false: a Google bulb, no scenes or music
+    var canEffects: Bool { effects != false }
+}
+
+/// Settings › Google Home: Frame's link to Home Assistant, for bulbs only Google can reach.
+struct GoogleLink: Codable, Equatable {
+    var linked: Bool
+    var url: String?
+    var ok: Bool?
+    var error: String?
+    var demo: Bool?
 }
 
 struct LightGroup: Codable, Identifiable, Equatable {
@@ -85,8 +96,9 @@ struct Status: Codable {
     var demoScan: Bool?
     var demo: Bool?
     var who: String?
+    var google: GoogleLink?
     enum CodingKeys: String, CodingKey {
-        case server, bulbs, groups, scenes, schedules, away, demo, who
+        case server, bulbs, groups, scenes, schedules, away, demo, who, google
         case houseRev = "house_rev", defaultDriver = "default_driver", profileReady = "profile_ready", demoScan = "demo_scan"
     }
 }

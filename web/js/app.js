@@ -308,7 +308,7 @@ function sceneTargets() {
   S.status.groups.forEach(g => out.push({ kind: "group", id: g.id, title: g.name }));
   for (const f of S.house.floors || []) for (const s of f.spaces || [])
     if (app.bulbsFor({ kind: "space", id: s.id }).length) out.push({ kind: "space", id: s.id, title: s.name });
-  if (S.status.bulbs.length > 1) S.status.bulbs.forEach(b => out.push({ kind: "bulb", id: b.id, title: b.name }));
+  if (S.status.bulbs.length > 1) S.status.bulbs.filter(b => b.effects !== false).forEach(b => out.push({ kind: "bulb", id: b.id, title: b.name }));
   return out;
 }
 const tkey = t => `${t.kind}:${t.id ?? ""}`;
@@ -439,12 +439,67 @@ async function addBulbFlow() {
     <div class="list">${res.devices.map(d => `<button class="row btn" data-a="${esc(d.address)}" data-n="${esc(d.name)}">${icon("bluetooth")}
       <div class="grow"><div class="t">${esc(d.name || "Unnamed device")} ${d.likely ? `<span class="tag">${d.demo ? "demo" : "bulb"}</span>` : ""}</div>
       <div class="s" style="font-family:ui-monospace,monospace;font-size:12px">${esc(d.address)}</div></div>${sigBars(d.rssi)}</button>`).join("") || `<div class="row"><div class="grow s" style="color:var(--text-2)">No bulbs found</div></div>`}</div>
-    <div class="btn-row"><button class="bt" id="rescan">Scan again</button><button class="bt" id="toggleAll">${showAll ? "Likely only" : "Show all"}</button></div>`,
+    <div class="btn-row"><button class="bt" id="rescan">Scan again</button><button class="bt" id="toggleAll">${showAll ? "Likely only" : "Show all"}</button></div>
+    <div class="list" style="margin-top:14px"><button class="row btn" id="addGoogle"><span class="sico" style="--ic:#4285f4">${icon("link")}</span>
+      <div class="grow"><div class="t">A light in Google Home</div><div class="s">For bulbs Frame can't reach, like Crompton</div></div>${icon("chevron", "chev")}</button></div>`,
     { onClose: () => { scanning = false; } });
+  $("#addGoogle", body).onclick = () => { scanning = false; addGoogleBulb(); };
   $("#rescan", body).onclick = addBulbFlow;
   $("#toggleAll", body).onclick = () => { showAll = !showAll; addBulbFlow(); };
   $$("[data-a]", body).forEach(r => r.onclick = () => confirmBulb(r.dataset.a, r.dataset.n));
 }
+/** Add a bulb that only Google Home can reach: Frame sends Google sentences through Home Assistant. */
+function addGoogleBulb() {
+  const g = S.status.google || {};
+  if (!g.linked) {
+    const body = openSheet(`<div class="sheet-head"><div class="grow"><h3>Link Google Home first</h3><div class="meta">Frame reaches Google through Home Assistant</div></div></div>
+      <div class="note">Set up Home Assistant on Frame and its Google Assistant SDK integration, then link it here.</div>
+      <div class="btn-row"><button class="bt" id="gBack">Back</button><button class="bt prominent" id="gLink">Link Google Home</button></div>`);
+    $("#gBack", body).onclick = addBulbFlow;
+    $("#gLink", body).onclick = openGoogle;
+    return;
+  }
+  const spaces = (S.house?.floors || []).flatMap(f => f.spaces.filter(s => s.kind !== "stairs").map(s => ({ f, s })));
+  let space = "";
+  const body = openSheet(`<div class="sheet-head"><div class="grow"><h3>A light in Google Home</h3><div class="meta">On, off, brightness, colour and white. No scenes or music.</div></div></div>
+    <label class="field"><span>Its name in Google Home</span><input id="gName" placeholder="Crompton bulb" maxlength="60"></label>
+    <label class="field"><span>Name here (optional)</span><input id="gShow" placeholder="Same as in Google Home" maxlength="40"></label>
+    ${spaces.length ? `<div class="caps" style="margin:10px 6px 8px">Room</div><div class="kinds" id="gSpace">
+      <button data-s="" class="on">Decide later</button>${spaces.map(({ f, s }) => `<button data-s="${s.id}">${esc(s.name)}${S.house.floors.length > 1 ? ` · ${esc(f.name.replace(/ floor$/i, ""))}` : ""}</button>`).join("")}</div>` : ""}
+    <div class="btn-row"><button class="bt" id="gBack">Back</button><button class="bt prominent" id="gAdd">Add light</button></div>`);
+  $$("[data-s]", body).forEach(b => b.onclick = () => { space = b.dataset.s; $$("[data-s]", body).forEach(x => x.classList.toggle("on", x === b)); });
+  $("#gBack", body).onclick = addBulbFlow;
+  $("#gAdd", body).onclick = async () => {
+    const gn = $("#gName", body).value.trim();
+    if (!gn) { toast("Type the light's name exactly as Google Home shows it"); return; }
+    const nm = $("#gShow", body).value.trim() || gn;
+    try { await api("POST", "/api/bulbs", { google_name: gn, name: nm, space: space || null }); closeSheet(); toast(`${nm} added`); S.house = null; refresh(); }
+    catch (e) { toast(e.message); }
+  };
+}
+
+/** Settings › Google Home: where Home Assistant is and its access token. */
+async function openGoogle() {
+  let g = S.status.google || {};
+  try { g = await api("GET", "/api/google"); } catch { /* show what status had */ }
+  const state = g.demo ? "Demo: pretend link" : !g.linked ? "Not linked" : g.ok ? "Linked and working" : (g.error || "Linked, not checked");
+  const body = openSheet(`<div class="sheet-head"><div class="grow"><h3>Google Home</h3><div class="meta" style="color:${g.ok ? "var(--green)" : g.linked ? "var(--orange, #ff9f0a)" : "var(--text-2)"}">${esc(state)}</div></div></div>
+    <div class="note">For lights Frame can't reach (like Crompton). Frame asks Home Assistant to tell Google, as if you'd said it.<br>
+      1. In Home Assistant: Add Integration › Google Assistant SDK.<br>2. Your profile › Security › Long-lived access tokens › Create token.<br>3. Paste it here.</div>
+    <label class="field"><span>Home Assistant address</span><input id="gUrl" value="${esc(g.url || "http://localhost:8123")}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label class="field"><span>Access token</span><input id="gTok" type="password" placeholder="${g.linked ? "Saved. Paste a new one to replace it" : "Paste the token"}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <div class="btn-row">${g.linked && !g.demo ? `<button class="bt" id="gForget">Unlink</button>` : ""}<button class="bt prominent" id="gSave">${g.linked ? "Save and test" : "Link"}</button></div>`);
+  $("#gSave", body).onclick = async () => {
+    try {
+      const r = await api("PUT", "/api/google", { url: $("#gUrl", body).value.trim(), token: $("#gTok", body).value.trim() });
+      toast(r.ok ? "Google Home linked" : (r.error || "Saved, but the test failed"));
+      await refresh(); openGoogle();
+    } catch (e) { toast(e.message); }
+  };
+  const f = $("#gForget", body);
+  if (f) f.onclick = async () => { try { await api("DELETE", "/api/google"); toast("Unlinked"); await refresh(); openGoogle(); } catch (e) { toast(e.message); } };
+}
+
 async function confirmBulb(address, name) {
   openSheet(`<div class="sheet-head"><div class="grow"><h3>Blinking…</h3><div class="meta">Watch your lights</div></div></div><div style="padding:30px 0"><div class="spinner"></div></div>`);
   let msg = "";
@@ -770,13 +825,15 @@ function renderSettings() {
     </div>
     <div class="caps">Bulbs</div>
     <div class="list">${bulbs.map(b => `<button class="row btn" data-eb="${b.id}">${icon("bulb")}<div class="grow"><div class="t">${esc(b.name)}</div>
-        <div class="s">${esc(b.room)} · ${b.connected ? "connected" : "not reachable"}${b.driver === "mock" ? " · pretend" : ""}</div></div>${icon("chevron", "chev")}</button>`).join("")}
+        <div class="s">${esc(b.room)} · ${b.connected ? "connected" : "not reachable"}${b.driver === "mock" ? " · pretend" : b.driver === "google" ? " · via Google" : ""}</div></div>${icon("chevron", "chev")}</button>`).join("")}
       <button class="row btn" id="sAdd"><span class="sico" style="--ic:#34c759">${icon("plus")}</span><div class="grow">Add bulb</div></button></div>
     <div class="caps">Home</div>
     <div class="list"><button class="row btn" id="sBuild"><span class="sico" style="--ic:#5ac8fa">${icon("build")}</span>
       <div class="grow"><div class="t">House plan</div><div class="s">Floors, rooms and where each bulb sits</div></div>${icon("chevron", "chev")}</button>
       <button class="row btn" id="sSched"><span class="sico" style="--ic:#ff9500">${icon("clock")}</span>
-      <div class="grow"><div class="t">Schedules & Away</div><div class="s">${schedulesSummary()}</div></div>${icon("chevron", "chev")}</button></div>
+      <div class="grow"><div class="t">Schedules & Away</div><div class="s">${schedulesSummary()}</div></div>${icon("chevron", "chev")}</button>
+      <button class="row btn" id="sGoogle"><span class="sico" style="--ic:#4285f4">${icon("link")}</span>
+      <div class="grow"><div class="t">Google Home</div><div class="s">${st.google?.linked ? (st.google.ok === false ? "Linked, not working" : "Linked") : "For lights only Google can reach"}</div></div>${icon("chevron", "chev")}</button></div>
     <div class="caps">Frame</div>
     <div class="list">
       <div class="row"><div class="grow">Server</div><div class="val">${location.host}</div></div>
@@ -792,6 +849,7 @@ function renderSettings() {
   $("#sAdd").onclick = addBulbFlow;
   $("#sSched").onclick = openSchedules;
   $("#sBuild").onclick = () => go("build");
+  $("#sGoogle").onclick = openGoogle;
   $$("[data-theme-set]", v).forEach(b => b.onclick = () => { haptic(); setTheme(b.dataset.themeSet); renderSettings(); });
   $$("[data-acc]", v).forEach(b => b.onclick = () => { haptic(); setAccent(b.dataset.acc); renderSettings(); });
   $("#accCustom").oninput = e => setAccent("custom", e.target.value);

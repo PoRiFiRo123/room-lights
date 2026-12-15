@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.9 (Dec 2026)
+- **Google bulbs:** add a light that only Google Home can reach (like the Crompton Immensa on MyCrompton). Add bulb › "A light in Google Home", type its name as Google Home shows it. Frame then drives it with sentences through Home Assistant's Google Assistant SDK integration ("turn on Crompton bulb", "set Crompton bulb to 40 percent", "set Crompton bulb to blue"). On/off, brightness, colour (nearest named colour) and 4 whites; works in groups, rooms, All lights, schedules, Away, Siri ("… in Lights") and Home Assistant/HomeKit. No scenes or music sync; the controls say so. `roomlights/google.py`, `tests/test_google.py`.
+- **Settings › Google Home** (web, iPhone, Android): Home Assistant's address and a long-lived access token, with a test. Stored in `data/google.json` on Frame, never sent back to the apps. `GET/PUT/DELETE /api/google`; `/api/status` has `google`, and each bulb has `effects`. SERVER_VERSION 6.
+
 ## 2.8 (Dec 2026)
 - **Siri scenes (iPhone):** "Hey Siri, Ocean in Lights", "Run Fireplace in Lights", "Stop the scene in Lights". App Intents in the app itself (no extension, no extra app slot), so all 24 scenes are also ready-made actions in the Shortcuts app, with an optional "Lights" choice (all, a group, a room or a bulb). They go through Frame, so they work wherever the app does. `apple/App/SiriIntents.swift`; `test_scenes.py` checks it lists every scene.
 - **Android:** long-press the Lights icon for Ocean, Sunset, Party and Fireplace (runs on all lights and opens the Scenes tab). Voice through Google Assistant needs a Play Store listing, so it's not possible for a side-loaded app. Web: no voice (browsers can't register with Siri).

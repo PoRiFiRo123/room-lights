@@ -55,6 +55,11 @@ import tech.nishitrk.lights.logic.IdentifyResult
 import tech.nishitrk.lights.logic.LightGroup
 import tech.nishitrk.lights.logic.ScanDevice
 import tech.nishitrk.lights.logic.ScanResult
+import tech.nishitrk.lights.logic.GoogleLink
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 
 @Composable
 fun SheetHeader(title: String, meta: String? = null, trailing: @Composable () -> Unit = {}) {
@@ -68,12 +73,13 @@ fun SheetHeader(title: String, meta: String? = null, trailing: @Composable () ->
 }
 
 @Composable
-fun Field(label: String, value: String, onChange: (String) -> Unit, placeholder: String = "") {
+fun Field(label: String, value: String, onChange: (String) -> Unit, placeholder: String = "", secret: Boolean = false) {
   Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
     Text(label, color = T.text2, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
     Box(Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(16.dp)).background(T.fill).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
       if (value.isEmpty()) Text(placeholder, color = T.text3, fontSize = 17.sp)
-      BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = T.text, fontSize = 17.sp), cursorBrush = SolidColor(T.on), modifier = Modifier.fillMaxWidth())
+      BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = T.text, fontSize = 17.sp), cursorBrush = SolidColor(T.on),
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None, modifier = Modifier.fillMaxWidth())
     }
   }
 }
@@ -156,7 +162,7 @@ fun GroupEditor(store: Store, group: LightGroup?, onDone: () -> Unit) {
 
 /** Add a bulb: scan, tap one, it blinks, name it and pick its room. */
 @Composable
-fun AddBulbFlow(store: Store, preselectSpace: String? = null, onDone: () -> Unit) {
+fun AddBulbFlow(store: Store, preselectSpace: String? = null, onGoogle: () -> Unit = {}, onDone: () -> Unit) {
   var result by remember { mutableStateOf<ScanResult?>(null) }
   var scanning by remember { mutableStateOf(false) }
   var showAll by remember { mutableStateOf(false) }
@@ -208,6 +214,100 @@ fun AddBulbFlow(store: Store, preselectSpace: String? = null, onDone: () -> Unit
         GlassButton(if (showAll) "Likely only" else "Show all", Modifier.weight(1f)) { showAll = !showAll; scan() }
       }
     }
+    Spacer(Modifier.height(14.dp))
+    ListGroup {
+      ListRow(divider = false, onClick = onGoogle) {
+        SettingsIcon(Icons.Rounded.Link, Color(0xFF4285F4)); Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+          Text("A light in Google Home", color = T.text)
+          Text("For bulbs Frame can't reach, like Crompton", color = T.text2, fontSize = 13.sp)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.text3)
+      }
+    }
+  }
+}
+
+/** A bulb only Google Home can reach (like Crompton): Frame sends Google sentences through Home Assistant. */
+@Composable
+fun AddGoogleBulb(store: Store, preselectSpace: String?, onLink: () -> Unit, onDone: () -> Unit) {
+  var gname by remember { mutableStateOf("") }
+  var name by remember { mutableStateOf("") }
+  var space by remember { mutableStateOf(preselectSpace ?: "") }
+  var err by remember { mutableStateOf<String?>(null) }
+  val scope = rememberCoroutineScope()
+  Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
+    SheetHeader("A light in Google Home", "On, off, brightness, colour and white. No scenes or music.")
+    if (store.status?.google?.linked != true) {
+      Note("Link Google Home first. Frame reaches Google through Home Assistant on Frame and its Google Assistant SDK integration.")
+      GlassButton("Link Google Home", Modifier.fillMaxWidth().padding(top = 8.dp), prominent = true) { onLink() }
+      return@Column
+    }
+    Field("Its name in Google Home", gname, { gname = it }, "Crompton bulb")
+    Field("Name here (optional)", name, { name = it }, "Same as in Google Home")
+    val spaces = store.sortedFloors.flatMap { f -> f.spaces.filter { it.kind != "stairs" }.map { f to it } }
+    if (spaces.isNotEmpty()) {
+      Caps("Room", Modifier.padding(start = 0.dp))
+      Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chip("Decide later", space.isEmpty()) { space = "" }
+        spaces.forEach { (f, s) -> Chip(if (store.house.floors.size > 1) "${s.name} · ${f.name.removeSuffix(" floor")}" else s.name, space == s.id) { space = s.id } }
+      }
+    }
+    GlassButton("Add light", Modifier.fillMaxWidth().padding(top = 18.dp), prominent = true) {
+      val gn = gname.trim()
+      if (gn.isEmpty()) { err = "Type the light's name exactly as Google Home shows it."; return@GlassButton }
+      val body = mutableMapOf<String, Any?>("google_name" to gn, "name" to name.trim().ifEmpty { gn })
+      if (space.isNotEmpty()) body["space"] = space
+      scope.launch { try { Api.fire("POST", "/api/bulbs", body); store.houseLoaded = false; store.refresh(); onDone() } catch (e: Exception) { err = e.message } }
+    }
+    err?.let { Text(it, color = T.red, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp)) }
+  }
+}
+
+/** Settings › Google Home: where Home Assistant is, and its access token (web: openGoogle in js/app.js). */
+@Composable
+fun GoogleLinkScreen(store: Store) {
+  var link by remember { mutableStateOf<GoogleLink?>(null) }
+  var url by remember { mutableStateOf("http://localhost:8123") }
+  var token by remember { mutableStateOf("") }
+  var busy by remember { mutableStateOf(false) }
+  var msg by remember { mutableStateOf<String?>(null) }
+  val scope = rememberCoroutineScope()
+  LaunchedEffect(Unit) {
+    try { val l: GoogleLink = Api.get("/api/google"); link = l; l.url?.let { url = it } } catch (e: Exception) { msg = e.message }
+  }
+  val l = link
+  val state = when {
+    l == null -> "…"
+    l.demo == true -> "Demo: pretend link"
+    !l.linked -> "Not linked"
+    l.ok == true -> "Linked and working"
+    else -> l.error ?: "Linked, not checked"
+  }
+  Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
+    SheetHeader("Google Home", state)
+    Note("For lights Frame can't reach (like Crompton). Frame asks Home Assistant to tell Google, as if you'd said it.\n" +
+      "1. In Home Assistant: Add Integration › Google Assistant SDK.\n2. Your profile › Security › Long-lived access tokens › Create token.\n3. Paste it here.")
+    Field("Home Assistant address", url, { url = it }, "http://localhost:8123")
+    Field("Access token", token, { token = it }, if (l?.linked == true) "Saved. Paste a new one to replace it" else "Paste the token", secret = true)
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      if (l?.linked == true && l.demo != true) GlassButton("Unlink", Modifier.weight(1f), danger = true, enabled = !busy) {
+        scope.launch { busy = true; try { link = Api.call("DELETE", "/api/google", emptyMap<String, Any?>()); msg = "Unlinked."; store.refresh() } catch (e: Exception) { msg = e.message }; busy = false }
+      }
+      GlassButton(if (l?.linked == true) "Save and test" else "Link", Modifier.weight(1f), prominent = true, enabled = !busy) {
+        scope.launch {
+          busy = true
+          try {
+            val r: GoogleLink = Api.call("PUT", "/api/google", mapOf("url" to url.trim(), "token" to token.trim()))
+            link = r; token = ""
+            msg = if (r.ok == true) "Google Home linked." else r.error ?: "Saved, but the test failed."
+            store.refresh()
+          } catch (e: Exception) { msg = e.message }
+          busy = false
+        }
+      }
+    }
+    msg?.let { Text(it, color = T.text2, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp)) }
   }
 }
 
