@@ -32,6 +32,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apartment
+import tech.nishitrk.lights.ui.ScenesScreen
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -134,7 +137,7 @@ class MainActivity : ComponentActivity() {
 
 private val TABS: List<Triple<String, String, ImageVector>> = listOf(
   Triple("home", "Home", Icons.Rounded.Home), Triple("lights", "Lights", Icons.Rounded.Lightbulb),
-  Triple("groups", "Groups", Icons.Rounded.Hub), Triple("build", "Build", Icons.Rounded.Apartment),
+  Triple("scenes", "Scenes", Icons.Rounded.AutoAwesome), Triple("groups", "Groups", Icons.Rounded.Hub),
   Triple("settings", "Settings", Icons.Rounded.Settings),
 )
 
@@ -151,11 +154,16 @@ fun App(store: Store, startTab: String, onTab: (String) -> Unit) {
     when (tab) {
       "home" -> HomeScreen(store, open)
       "lights" -> LightsScreen(store, open)
+      "scenes" -> ScenesScreen(store, open)
       "groups" -> GroupsScreen(store, open)
-      "build" -> BuildScreen(store, open)
-      else -> SettingsScreen(store, open)
+      // the house plan opens from Settings (no tab of its own); back returns to Settings
+      "build" -> {
+        BuildScreen(store, open) { tab = "settings" }
+        BackHandler { tab = "settings" }
+      }
+      else -> SettingsScreen(store, open) { tab = "build" }
     }
-    TabBar(tab, Modifier.align(Alignment.BottomCenter)) { tab = it; onTab(it) }
+    TabBar(if (tab == "build") "settings" else tab, Modifier.align(Alignment.BottomCenter)) { tab = it; onTab(it) }
     AnimatedVisibility(store.error != null, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 4.dp),
       enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
       Text(store.error ?: "", color = T.red, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,

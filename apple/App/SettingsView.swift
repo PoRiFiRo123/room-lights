@@ -3,6 +3,7 @@ import WebKit
 
 struct SettingsView: View {
     @Environment(Store.self) private var store
+    @Binding var control: Target?
     @State private var adding = false
     @State private var editing: Bulb?
     @State private var connect = false
@@ -58,7 +59,12 @@ struct SettingsView: View {
                     }
                     Button { adding = true } label: { SettingsLabel(title: "Add bulb", symbol: "plus", color: Color(hex: "#34C759")) }
                 }
-                Section("Automations") {
+                Section("Home") {
+                    NavigationLink {
+                        BuildView(control: $control).navigationTitle("House plan").navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        SettingsLabel(title: "House plan", symbol: "building.2.fill", color: Color(hex: "#007AFF"))
+                    }
                     NavigationLink { SchedulesView() } label: {
                         SettingsLabel(title: "Schedules & Away", symbol: "clock.fill", color: Color(hex: "#FF9500"))
                     }

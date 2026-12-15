@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -62,7 +63,7 @@ import tech.nishitrk.lights.logic.Status
 import java.net.URI
 
 @Composable
-fun SettingsScreen(store: Store, open: (Sheet) -> Unit) {
+fun SettingsScreen(store: Store, open: (Sheet) -> Unit, openBuild: () -> Unit = {}) {
   val st = store.status
   LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 120.dp)) {
     item { LargeTitle("Settings") }
@@ -106,9 +107,14 @@ fun SettingsScreen(store: Store, open: (Sheet) -> Unit) {
       }
     }
     item {
-      Caps("Automations")
+      Caps("Home")
       ListGroup {
-        ListRow(divider = false, onClick = { open(Sheet.Schedules) }) {
+        ListRow(divider = false, onClick = openBuild) {
+          SettingsIcon(Icons.Rounded.Apartment, Color(0xFF007AFF)); Spacer(Modifier.width(12.dp))
+          Text("House plan", color = T.text, modifier = Modifier.weight(1f))
+          Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.text3)
+        }
+        ListRow(onClick = { open(Sheet.Schedules) }) {
           SettingsIcon(Icons.Rounded.Schedule, Color(0xFFFF9500)); Spacer(Modifier.width(12.dp))
           Column(Modifier.weight(1f)) {
             Text("Schedules & Away", color = T.text)

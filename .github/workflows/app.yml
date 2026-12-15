@@ -200,7 +200,7 @@ jobs:
           for look in light dark; do
             xcrun simctl ui "$UDID" appearance $look
             suffix=$([ $look = dark ] && echo "-dark" || echo "")
-            for tab in home lights groups build settings; do
+            for tab in home lights scenes groups settings; do
               xcrun simctl terminate "$UDID" tech.nishitrk.lights 2>/dev/null || true
               xcrun simctl launch "$UDID" tech.nishitrk.lights -LightsDemo YES -LightsTab $tab >/dev/null
               sleep 8

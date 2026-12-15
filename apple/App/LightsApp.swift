@@ -12,7 +12,7 @@ struct LightsApp: App {
     }
 }
 
-enum AppTab: String { case home, lights, groups, build, settings }
+enum AppTab: String { case home, lights, scenes, groups, settings }
 
 struct RootView: View {
     @Environment(Store.self) private var store
@@ -32,9 +32,9 @@ struct RootView: View {
             TabView(selection: $tab) {
                 Tab("Home", systemImage: "house.fill", value: AppTab.home) { HomeView(control: $control) }
                 Tab("Lights", systemImage: "lightbulb.fill", value: AppTab.lights) { LightsView(control: $control) }
+                Tab("Scenes", systemImage: "sparkles", value: AppTab.scenes) { ScenesView() }
                 Tab("Groups", systemImage: "circle.grid.2x1.fill", value: AppTab.groups) { GroupsView(control: $control) }
-                Tab("Build", systemImage: "building.2.fill", value: AppTab.build) { BuildView(control: $control) }
-                Tab("Settings", systemImage: "gearshape.fill", value: AppTab.settings) { SettingsView() }
+                Tab("Settings", systemImage: "gearshape.fill", value: AppTab.settings) { SettingsView(control: $control) }
             }
             .onChange(of: tab) { _, t in UserDefaults.standard.set(t.rawValue, forKey: "lights.tab") }
             // a new accent redraws every screen (the tab you're on stays)

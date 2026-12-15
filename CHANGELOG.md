@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7 (Dec 2026)
+- **Scenes tab** (web, iPhone, Android): every scene as a big animated card in its own art style — rolling waves for Ocean and Deep dive, flickering flames for Fireplace/Cozy/Candlelight, sweeping beams for Party/Club, a setting sun for Sunset/Summer/Wake up, drifting leaves for Forest/Spring/Fall/Jungle, soft breathing glows for Relax/Romance/TV time, twinkling lights for Halloween/Christmas. Pick All lights, a group, a room or a bulb at the top, tap a card to run it; the playing scene is outlined. Each scene's style + second colour come from `roomlights/scenes.py` (`anim`, `accent`; `ANIMS`), drawn by `web/js/sceneart.js`, `SceneArt.swift`, `SceneArt.kt`.
+- Tabs are now Home · Lights · Scenes · Groups · Settings; the house plan (Build) moved to Settings › House plan.
+- Home page: press and hold the "All lights" tile to open colour/brightness/scenes (tap still toggles).
+- Fix: switching a light off could flip the button back on a few seconds later. When the phone controlled the bulb directly, Frame wasn't told, so its next status (and its reconnect resync) put the old "on" back. The apps now always tell Frame too.
+- Fix (iPhone): phone-mic music sync put the phone in call mode (audio from the earpiece, low quality). The audio session now keeps normal speaker/Bluetooth playback while listening.
+
 ## 2.6 (Dec 2026)
 - 24 WiZ scenes (up from 12): added Wake up, True colors, Spring, Summer, Fall, Jungle, Mojito, Club, Deep dive, Plant growth, Halloween, Steampunk.
 - Livelier Scenes grid: the scene dots shimmer in their own colour and the active scene breathes (web, iPhone, Android; respects reduced-motion on web).

@@ -36,6 +36,8 @@ struct LightGroup: Codable, Identifiable, Equatable {
 struct SceneInfo: Codable, Identifiable, Equatable, Hashable {
     var name: String
     var color: RGB
+    var accent: RGB?       // second colour for the Scenes tab art
+    var anim: String?      // art style: waves, flame, disco, sunset, float, breathe, twinkle (roomlights/scenes.py ANIMS)
     var id: String { name }
 }
 

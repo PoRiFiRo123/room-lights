@@ -100,7 +100,7 @@ private sealed class Panel { data object Inspector : Panel(); data class Attach(
 
 /** Build: draw the house on a plan (or look at it in 3D), floor by floor (web: renderBuild in js/app.js). */
 @Composable
-fun BuildScreen(store: Store, open: (Sheet) -> Unit) {
+fun BuildScreen(store: Store, open: (Sheet) -> Unit, onBack: (() -> Unit)? = null) {
   val floors = store.sortedFloors
   var floorId by rememberSaveable { mutableStateOf("") }
   if (floors.none { it.id == floorId }) floorId = floors.firstOrNull()?.id ?: ""
@@ -152,6 +152,12 @@ fun BuildScreen(store: Store, open: (Sheet) -> Unit) {
     }
     // top bar: floors, undo, plan/3D
     Row(Modifier.statusBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      if (onBack != null) {
+        Box(Modifier.size(44.dp).glass(50.dp).tap(onBack), contentAlignment = Alignment.Center) {
+          Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to Settings", tint = T.text)
+        }
+        Spacer(Modifier.width(8.dp))
+      }
       Row(Modifier.weight(1f).glass(50.dp).horizontalScroll(rememberScrollState()).padding(4.dp)) {
         floors.forEach { f ->
           Box(Modifier.height(36.dp).clip(RoundedCornerShape(50)).background(if (f.id == floorId) T.fill else Color.Transparent)

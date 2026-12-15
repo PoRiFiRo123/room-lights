@@ -15,13 +15,14 @@ Bluetooth tools below are kept for bulbs that can be mapped.
 - **Home:** your house in 3D. Lights that are on glow and light up their rooms. Tap a bulb or a room to change it.
 - **Lights:** every bulb, room by room, as Apple Home-style tiles.
 - **Groups:** any bulbs, from any rooms. Change the group's colour and every bulb in it follows.
-- **Build:** draw the house like building blocks. Add a room, then tap the yellow **+** on any wall to attach the
+- **Scenes:** every WiZ scene as an animated card (waves for Ocean, flames for Fireplace, beams for Party…). Pick the lights at the top, tap a card.
+- **House plan** (Settings): draw the house like building blocks. Add a room, then tap the yellow **+** on any wall to attach the
   next room, hall, stairs or balcony there (with a doorway through). Add doors and windows, set sizes in metres,
   stack floors, and put each bulb on a wall or the ceiling. Plan view to edit, 3D view to check.
 - **Add bulb:** scan, tap one, it blinks, name it, pick its room. No code or config.
 - Colour wheel, whites from 2700K to 6500K, brightness, **WiZ scenes** (Ocean, Sunset, Party, Fireplace…), and **music sync** to what Frame hears.
 - **Schedules & Away** (Settings): switch lights on/off at a time on chosen days, and an away mode that lights rooms at random while you're out.
-- **Tiles:** tap to switch on/off, press and hold for colour, brightness and scenes.
+- **Tiles:** tap to switch on/off, press and hold for colour, brightness and scenes (Home's "All lights" tile too).
 - **Direct at home (iPhone & Android):** on the home Wi-Fi the apps control WiZ bulbs straight over the network, so they work even if Frame is off; away from home they go through Frame automatically.
 
 **Siri & Gemini:** run `lights homeassistant` on Frame once. It installs Mosquitto + Home Assistant and turns on MQTT, so every bulb (scenes and all) shows up in Home Assistant. From there, HA's **HomeKit Bridge** puts them in the Apple **Home app** for **Siri**, and HA's **Google Assistant** integration puts them in **Google Home** for **Gemini** — "Hey Siri / Hey Google, turn on Nishit Room". The command prints the exact linking steps.

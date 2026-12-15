@@ -4,10 +4,12 @@ import { $, $$, esc, icon, ICONS, api, toast, openSheet, closeSheet, sheetOpen, 
 import { openControl, refreshControl, summary, busyUntil } from "./controls.js";
 import { HouseView } from "./scene.js";
 import { PlanEditor } from "./plan.js";
+import { draw as drawScene } from "./sceneart.js";
 import { attach, overlaps, niceName, snap } from "./geometry.js";
 import { ACCENTS, accentSetting, customAccent, isDark, setAccent, setTheme, themeSetting } from "./theme.js";
 
-const TABS = [["home", "Home", "home"], ["lights", "Lights", "bulb"], ["groups", "Groups", "group"], ["build", "Build", "build"], ["settings", "Settings", "gear"]];
+// Build (the house-plan editor) moved into Settings so Scenes fits the 5-tab bar on phones.
+const TABS = [["home", "Home", "home"], ["lights", "Lights", "bulb"], ["scenes", "Scenes", "sparkle"], ["groups", "Groups", "group"], ["settings", "Settings", "gear"]];
 const KINDS = [["room", "Room"], ["hall", "Hall"], ["kitchen", "Kitchen"], ["bath", "Bath"], ["stairs", "Stairs"], ["balcony", "Balcony"]];
 const WALL_NAMES = { n: "North", e: "East", s: "South", w: "West", c: "Ceiling" };
 const DEFAULT_SIZE = { room: [3.5, 3.2], hall: [1.4, 3.0], kitchen: [3.0, 3.0], bath: [2.2, 2.0], stairs: [1.2, 3.0], balcony: [3.0, 1.4] };
@@ -50,6 +52,7 @@ function onState() {
   refreshControl(app);
   sideSummary();
   if (S.tab === "lights") renderLights();
+  else if (S.tab === "scenes") renderScenes();
   else if (S.tab === "groups") renderGroups();
   else if (S.tab === "home") renderHomeStrip();
 }
@@ -151,7 +154,7 @@ function go(tab) {
 }
 function render() {
   if (S.tab !== "home" && S.tab !== "build") view3d?.stop();
-  ({ home: renderHome, lights: renderLights, groups: renderGroups, build: renderBuild, settings: renderSettings })[S.tab]();
+  ({ home: renderHome, lights: renderLights, scenes: renderScenes, groups: renderGroups, build: renderBuild, settings: renderSettings })[S.tab]();
 }
 
 // ---------------------------------------------------------------- Home
@@ -296,6 +299,71 @@ function renderLights() {
 }
 
 // ---------------------------------------------------------------- Groups
+// ---------------------------------------------------------------- Scenes
+// A tab of animated scene cards. The grid is built once (canvases keep animating); polls only move the
+// "Playing" badge. Tap a card to run that scene on the chosen target.
+let sceneRaf = 0;
+function sceneTargets() {
+  const out = [{ kind: "all", id: null, title: "All lights" }];
+  S.status.groups.forEach(g => out.push({ kind: "group", id: g.id, title: g.name }));
+  for (const f of S.house.floors || []) for (const s of f.spaces || [])
+    if (app.bulbsFor({ kind: "space", id: s.id }).length) out.push({ kind: "space", id: s.id, title: s.name });
+  if (S.status.bulbs.length > 1) S.status.bulbs.forEach(b => out.push({ kind: "bulb", id: b.id, title: b.name }));
+  return out;
+}
+const tkey = t => `${t.kind}:${t.id ?? ""}`;
+function renderScenes() {
+  const v = $("#view"), targets = sceneTargets(), scenes = S.status.scenes || [];
+  if (!targets.some(t => tkey(t) === S.sceneTarget)) S.sceneTarget = "all:";
+  const key = targets.map(tkey).join() + "|" + scenes.map(s => s.name).join();
+  if (v.dataset.tab !== "scenes" || v.dataset.key !== key) {
+    v.className = "view"; v.dataset.tab = "scenes"; v.dataset.key = key;
+    v.innerHTML = `<div class="wrap"><div class="large-title"><div><h1>Scenes</h1><div class="sub">Moods that run on the bulb itself</div></div></div>
+      ${targets.length > 1 ? `<div class="scene-targets">${targets.map(t => `<button class="chip" data-st="${tkey(t)}">${esc(t.title)}</button>`).join("")}</div>` : ""}
+      <div class="scene-grid">${scenes.map(sc => `<button class="scene-card" data-sn="${esc(sc.name)}" aria-label="${esc(sc.name)}">
+        <canvas></canvas><span class="nm">${esc(sc.name)}</span><span class="playing">${icon("music")} Playing</span></button>`).join("")}</div></div>`;
+    $$("[data-st]", v).forEach(b => b.onclick = () => { haptic(); S.sceneTarget = b.dataset.st; updateScenes(); });
+    $$("[data-sn]", v).forEach(b => b.onclick = () => {
+      haptic();
+      const t = targets.find(x => tkey(x) === S.sceneTarget) || targets[0];
+      app.send({ kind: t.kind, id: t.id }, { state: "ON", effect: b.dataset.sn });
+      updateScenes();
+    });
+    startSceneArt();
+  }
+  updateScenes();
+}
+function updateScenes() {
+  const v = $("#view"); if (v.dataset.tab !== "scenes") return;
+  $$("[data-st]", v).forEach(b => b.classList.toggle("on", b.dataset.st === S.sceneTarget));
+  const [kind, id] = S.sceneTarget.split(":"), s = summary(app.bulbsFor({ kind, id: id || null }));
+  const playing = s.state === "ON" ? s.effect : null;
+  $$("[data-sn]", v).forEach(b => b.classList.toggle("on", b.dataset.sn === playing));
+}
+function startSceneArt() {
+  cancelAnimationFrame(sceneRaf);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let last = 0;
+  const frame = now => {
+    if (S.tab !== "scenes") return;
+    if (now - last > 33 || reduce) {   // ~30 fps is plenty for these
+      last = now;
+      const list = S.status.scenes || [], vh = innerHeight;
+      $$(".scene-card", $("#view")).forEach((card, i) => {
+        const r = card.getBoundingClientRect(), sc = list[i];
+        if (!sc || (!reduce && (r.bottom < 0 || r.top > vh))) return;   // only draw what's on screen
+        const cv = card.firstElementChild, dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+        if (!w || !h) return;
+        if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+        const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawScene(ctx, w, h, reduce ? 3 : now / 1000 + i * 0.37, sc.anim, sc.color, sc.accent);
+      });
+    }
+    if (!reduce) sceneRaf = requestAnimationFrame(frame);
+  };
+  sceneRaf = requestAnimationFrame(frame);
+}
+
 function renderGroups() {
   const v = $("#view");
   if (v.dataset.tab !== "groups" || !$("#groupsBody")) {
@@ -704,8 +772,10 @@ function renderSettings() {
     <div class="list">${bulbs.map(b => `<button class="row btn" data-eb="${b.id}">${icon("bulb")}<div class="grow"><div class="t">${esc(b.name)}</div>
         <div class="s">${esc(b.room)} · ${b.connected ? "connected" : "not reachable"}${b.driver === "mock" ? " · pretend" : ""}</div></div>${icon("chevron", "chev")}</button>`).join("")}
       <button class="row btn" id="sAdd"><span class="sico" style="--ic:#34c759">${icon("plus")}</span><div class="grow">Add bulb</div></button></div>
-    <div class="caps">Automations</div>
-    <div class="list"><button class="row btn" id="sSched"><span class="sico" style="--ic:#ff9500">${icon("clock")}</span>
+    <div class="caps">Home</div>
+    <div class="list"><button class="row btn" id="sBuild"><span class="sico" style="--ic:#5ac8fa">${icon("build")}</span>
+      <div class="grow"><div class="t">House plan</div><div class="s">Floors, rooms and where each bulb sits</div></div>${icon("chevron", "chev")}</button>
+      <button class="row btn" id="sSched"><span class="sico" style="--ic:#ff9500">${icon("clock")}</span>
       <div class="grow"><div class="t">Schedules & Away</div><div class="s">${schedulesSummary()}</div></div>${icon("chevron", "chev")}</button></div>
     <div class="caps">Frame</div>
     <div class="list">
@@ -721,6 +791,7 @@ function renderSettings() {
   $$("[data-eb]", v).forEach(r => r.onclick = () => editBulb(bulbs.find(b => b.id === r.dataset.eb)));
   $("#sAdd").onclick = addBulbFlow;
   $("#sSched").onclick = openSchedules;
+  $("#sBuild").onclick = () => go("build");
   $$("[data-theme-set]", v).forEach(b => b.onclick = () => { haptic(); setTheme(b.dataset.themeSet); renderSettings(); });
   $$("[data-acc]", v).forEach(b => b.onclick = () => { haptic(); setAccent(b.dataset.acc); renderSettings(); });
   $("#accCustom").oninput = e => setAccent("custom", e.target.value);

@@ -33,7 +33,7 @@ data class Bulb(
 @Serializable data class LightGroup(val id: String, val name: String, val icon: String? = null, val bulbs: List<String>)
 
 /** A WiZ dynamic scene the bulb can run: name + a representative colour for the button. */
-@Serializable data class SceneInfo(val name: String, val color: RGB)
+@Serializable data class SceneInfo(val name: String, val color: RGB, val accent: RGB? = null, val anim: String? = null)
 
 /** What a schedule or away mode controls (same shape as a control Target). */
 @Serializable data class SchedTarget(val kind: String, val id: String? = null)
